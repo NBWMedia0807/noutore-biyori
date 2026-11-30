@@ -381,15 +381,18 @@
   </div>
 {/if}
 
-{#if !ui.hideGlobalNavTabs && data?.globalNav?.length}
-  <nav google-side-rail-overlap="false" class="main-nav">
+{#if data?.globalNav?.length}
+  <nav google-side-rail-overlap="false" class="main-nav" aria-label="主要カテゴリ">
     <div class="nav-container">
       <ul class="nav-menu">
         {#each data.globalNav as c (c.title)}
           <li>
-            <a href={`/category/${c.slug}`} class="nav-link" data-sveltekit-preload-data
-              >{c.title}</a
-            >
+            <a
+              href={`/category/${c.slug}`}
+              class="nav-link"
+              aria-current={$page.url.pathname === `/category/${c.slug}` ? 'page' : undefined}
+              data-sveltekit-preload-data
+            >{c.title}</a>
           </li>
         {/each}
       </ul>
