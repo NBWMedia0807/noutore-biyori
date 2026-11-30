@@ -212,10 +212,11 @@ test(
     const challenge = html.indexOf('さらにもう一問！');
     const note = html.indexOf('※複数の正解');
     assert.ok(note >= 0 && challenge > note);
-    const slice = html.slice(challenge);
+    const slice = html.slice(challenge, html.indexOf('</section>', challenge));
     assert.match(slice, /href="\/category\/sample-category\/sample-quiz-next"/);
-    assert.match(slice, /class="[^"]*next-challenge__thumb/);
-    assert.match(slice, /src="[^"]+"/);
+    assert.match(slice, /<img\b[^>]*src="[^"]+"[^>]*loading="lazy"[^>]*width="160"[^>]*height="90"/);
+
+    assert.doesNotMatch(slice, /<source\b/);
 
     const { response: single } = await fetchWithLog('/quiz/sample-quiz-b/answer');
     assert.equal(single.status, 200);
@@ -229,6 +230,6 @@ test('math-quiz の正解ページにほかの計算クイズへのリンクが�
   const html = await response.text();
   const relatedSection = html.match(/<section[^>]*aria-labelledby="arithmetic-links-heading"[^>]*>[\s\S]*?<\/section>/)?.[0];
   assert.ok(relatedSection);
-  assert.match(relatedSection, /<h2 id="arithmetic-links-heading"[^>]*>ほかの計算クイズに挑戦<\/h2>/);
+  assert.match(relatedSection, /<h2\b[^>]*\bid="arithmetic-links-heading"[^>]*>ほかの計算クイズに挑戦<\/h2>/);
   assert.match(relatedSection, /href="\/quiz\/arithmetic-quiz\/stub-brackets"/);
 });

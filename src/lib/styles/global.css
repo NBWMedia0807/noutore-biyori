@@ -24,7 +24,7 @@ html {
 body {
   font-family: 'Hiragino Sans', 'BIZ UDPGothic', 'Yu Gothic', 'Meiryo', system-ui, sans-serif;
   line-height: 1.6;
-  background: var(--light-yellow);
+  background: var(--white);
   color: var(--dark-gray);
   min-height: 100vh;
   display: flex;
@@ -99,8 +99,7 @@ header {
 
 .main-nav {
   background: var(--white);
-  padding: 0.5rem 0;
-  box-shadow: 0 4px 20px rgba(255, 193, 7, 0.12);
+  border-bottom: 1px solid #dce0e5;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -109,7 +108,6 @@ header {
 .nav-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 1rem;
 
   /* スマホで1行横スクロール */
   display: flex;
@@ -135,7 +133,7 @@ header {
   flex-wrap: nowrap;         /* 1行固定 */
   gap: 0.5rem;
   margin: 0;
-  padding: 0 0.25rem;
+  padding: 0;
   min-width: max-content;    /* アイテム合計幅に合わせてスクロール */
 }
 
@@ -147,20 +145,59 @@ header {
 .nav-link {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0.5rem 1rem;
-  border-radius: 999px;
-  background: var(--light-amber);
-  color: #92400e;
-  font-weight: 600;
+  min-height: 44px;
+  padding-inline: 4px;
+  border-bottom: 3px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 700;
   text-decoration: none;
-  transition: background 0.2s ease, transform 0.2s ease;
-  white-space: nowrap;       /* 折り返し防止 */
+  white-space: nowrap;
 }
 
 .nav-link:hover {
-  background: var(--light-orange);
-  transform: translateY(-1px);
+  text-decoration: underline;
+}
+
+.nav-link[aria-current='page'] {
+  border-bottom-color: #ed9200;
+}
+
+.article-section-heading {
+  padding-bottom: 8px;
+  border-bottom: 3px solid #ed9200;
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+h3.article-section-heading {
+  font-size: 1.125rem;
+}
+
+.category-list-heading {
+  padding-left: 14px;
+  margin-bottom: 24px;
+  border-left: 5px solid #ed9200;
+}
+
+.category-list-heading h1 {
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  line-height: 1.45;
+}
+
+.category-list-heading [aria-live] {
+  margin-top: 4px;
+  color: #555f6e;
+}
+
+.category-list-heading ~ .category-browse {
+  margin-top: 24px;
+}
+
+@media (769px <= width < 1280px) {
+  main:has(> .home-page, > .category-list-heading, > .quiz-index) {
+    width: 100%;
+  }
 }
 
 main {
@@ -224,15 +261,15 @@ footer {
   }
 
   .nav-container {
-    padding: 0 0.75rem;
-    scroll-snap-type: x proximity;  /* 横スクロールの操作感UP */
+    width: calc(100% - 2rem);
+    scroll-padding-inline-end: 24px;
   }
 
   .nav-menu {
     flex-wrap: nowrap;
     justify-content: flex-start;
     gap: 0.75rem;
-    min-width: max-content;
+    padding-inline-end: 24px;
   }
 
   main {
@@ -244,9 +281,15 @@ footer {
     padding: 1.5rem 1rem 1.5rem;
   }
 
-  .nav-link {
-    padding: 0.5rem 0.85rem;
+  .main-nav::after {
+    content: '';
+    position: absolute;
+    inset: 0 1rem 0 auto;
+    width: 24px;
+    background: linear-gradient(to right, transparent, var(--white));
+    pointer-events: none;
   }
+
 
   footer {
     margin-top: 0;
