@@ -187,9 +187,8 @@ test('quiz detail and answer pages retain navigation and ad slots without follow
       const ctaSpacer = html.indexOf('class="cta-ad-spacer');
       assert.ok(ctaSpacer > html.lastIndexOf(cta) && secondAd > ctaSpacer, path);
       if (path === questionPath) {
-        const mobileCta = html.indexOf('to-answer to-answer--mobile');
-        assert.ok(mobileCta > reservedAd && mobileCta < secondAd, path);
-        assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 2, path);
+        assert.doesNotMatch(html, /to-answer--mobile/, path);
+        assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1, path);
       }
       assert.ok(html.includes(cta), `${path} should include ${cta}`);
       assert.deepEqual(
@@ -213,7 +212,10 @@ test(
     const challenge = html.indexOf('さらにもう一問！');
     const note = html.indexOf('※複数の正解');
     assert.ok(note >= 0 && challenge > note);
-    assert.match(html.slice(challenge), /href="\/category\/sample-category\/sample-quiz-next"/);
+    const slice = html.slice(challenge);
+    assert.match(slice, /href="\/category\/sample-category\/sample-quiz-next"/);
+    assert.match(slice, /class="[^"]*next-challenge__thumb/);
+    assert.match(slice, /src="[^"]+"/);
 
     const { response: single } = await fetchWithLog('/quiz/sample-quiz-b/answer');
     assert.equal(single.status, 200);
