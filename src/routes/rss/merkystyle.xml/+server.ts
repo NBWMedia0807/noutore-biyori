@@ -11,6 +11,11 @@ import { toRfc822 } from '$lib/rss/toRfc822';
 import { buildMerkystyleDescription } from '$lib/rss/merkystyleDescription.js';
 import { resolvePublishedDate } from '$lib/queries/quizVisibility.js';
 import { RSS_MERKYSTYLE_QUERY } from '$lib/queries/rssMerkystyle.groq.js';
+import {
+  MERKYSTYLE_CACHE_CONTROL,
+  MERKYSTYLE_MAX_ITEMS,
+  attachMerkystyleRelated
+} from '$lib/rss/merkystyleFeed.js';
 import { withFeedUtm, FEED_UTM_SOURCE } from '$lib/utils/feedUtm.js';
 
 const sanityClient = createClient({
@@ -282,22 +287,26 @@ const buildFeed = (items: any[]) => {
   return channelLines.join('\n');
 };
 
-export const GET: RequestHandler = async ({ setHeaders }) => {
-  const headers = { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' };
-  setHeaders(headers);
+export const GET: RequestHandler = async () => {
+  // setHeaders は使わない（SvelteKit は setHeaders の値で Response のヘッダーを上書きするため、
+  // 以前はエラー時の 503 にも正常時の public キャッシュ指定が付いていた）。
+  const headers = { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': MERKYSTYLE_CACHE_CONTROL };
 
   if (shouldSkipSanityFetch()) {
     const emptyFeed = buildFeed([]);
-    return new Response(emptyFeed, { status: 200 });
+    return new Response(emptyFeed, {
+      status: 200,
+      headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
   }
 
   try {
-    console.log('[rss] groq >>\n', RSS_MERKYSTYLE_QUERY);
-    const docs: any[] = await sanityClient.fetch(RSS_MERKYSTYLE_QUERY);
-    console.log('[rss] fetched docs:', docs.length);
-    const items = Array.isArray(docs) ? docs.map(toItem).filter(Boolean).slice(0, 30) : [];
-    console.info('[rss] converted items:', items?.length ?? 0);
+    const startedAt = Date.now();
+    const result: { items?: any[]; relatedByCategory?: any[] } | null = await sanityClient.fetch(RSS_MERKYSTYLE_QUERY);
+    const docs = attachMerkystyleRelated(result?.items ?? [], result?.relatedByCategory ?? []);
+    const items = docs.map(toItem).filter(Boolean).slice(0, MERKYSTYLE_MAX_ITEMS);
     const feed = buildFeed(items);
+    console.info(`[rss] merkystyle fetched=${docs.length} items=${items.length} ms=${Date.now() - startedAt}`);
     return new Response(feed, { status: 200, headers });
   } catch (err: any) {
     console.error('[rss] fetch error:', err?.message, err?.response?.body);
