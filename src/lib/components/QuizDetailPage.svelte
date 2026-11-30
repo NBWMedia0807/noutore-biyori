@@ -235,14 +235,6 @@
     <AdSense slot="4170928887" minHeight={250} showLabel />
   </div>
 
-  <nav class="to-answer to-answer--mobile">
-    <a class="action-button primary" href={answerPath}>
-      正解ページへ進む
-      <span class="sr-only">次のページへ</span>
-      <span aria-hidden="true">→</span>
-    </a>
-  </nav>
-
   {#if bodyHtml}
     <section class="body content-card">
       <div class="section-header">
@@ -473,8 +465,13 @@
     padding-block: 24px;
   }
 
-  .ad-buffer:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])) {
+  .ad-buffer:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])),
+  .ad-buffer:has(:global(.adsense-container.ad-collapsed)),
+  .image-ad:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])),
+  .image-ad:has(:global(.adsense-container.ad-collapsed)) {
     display: none;
+    padding: 0;
+    margin: 0;
   }
 
   /* カテゴリ一覧ボタンは直前の広告・関連記事と密着させない */
@@ -495,17 +492,6 @@
     width: 100%;
   }
 
-  .to-answer.to-answer--mobile {
-    display: none;
-  }
-
-  @media (max-width: 640px) {
-    .to-answer.to-answer--mobile {
-      display: flex;
-      /* ページの gap 20px と合わせて、広告との距離を48px確保 */
-      margin-top: 28px;
-    }
-  }
 
   .action-button {
     display: inline-flex;

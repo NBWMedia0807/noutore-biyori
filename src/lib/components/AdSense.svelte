@@ -53,9 +53,12 @@
     intersectionObs?.disconnect();
     stopPolling();
     if (containerRef) {
-      containerRef.classList.remove('revealed');
-      // unfilled時に付与した display:none を解除して新しい枠を計測可能にする
+      containerRef.classList.remove('revealed', 'ad-collapsed');
+      // unfilled / タイムアウトで畳んだ枠を、遷移先で再び計測できるように戻す
       containerRef.style.removeProperty('display');
+      if (minHeight > 0) {
+        containerRef.style.minHeight = `${minHeight}px`;
+      }
     }
     // {#key} で新しい <ins> が DOM に載り、bind:this が更新されるのを待つ
     await tick();
@@ -101,18 +104,28 @@
     return true;
   }
 
+  // 未配信の判定を待つ上限。これ以上待っても filled にならなければ枠を畳む。
+  const COLLAPSE_AFTER_MS = 4000;
+  const POLL_INTERVAL_MS = 100;
+  const MAX_POLL_ATTEMPTS = COLLAPSE_AFTER_MS / POLL_INTERVAL_MS;
+
   function startPolling() {
     stopPolling();
     let attempts = 0;
     pollTimer = setInterval(() => {
       attempts++;
-      if (attempts > 100) {
-        reveal();
+      if (attempts > MAX_POLL_ATTEMPTS) {
+        const iframe = adRef?.querySelector('iframe');
+        const filled =
+          adRef?.dataset.adStatus === 'filled' ||
+          (iframe && (parseInt(iframe.getAttribute('height') ?? '0', 10) > 0 || iframe.offsetHeight > 0));
+        if (filled) reveal();
+        else collapse();
         stopPolling();
         return;
       }
       syncHeight();
-    }, 100);
+    }, POLL_INTERVAL_MS);
   }
 
   function stopPolling() {
@@ -124,15 +137,24 @@
 
   function reveal() {
     if (containerRef) {
+      containerRef.classList.remove('ad-collapsed');
       containerRef.classList.add('revealed');
     }
+  }
+
+  function collapse() {
+    if (!containerRef) return;
+    containerRef.classList.remove('revealed');
+    containerRef.classList.add('ad-collapsed');
+    containerRef.style.setProperty('display', 'none', 'important');
+    containerRef.style.removeProperty('min-height');
   }
 
   function syncHeight() {
     if (!adRef || !containerRef) return;
 
     if (adRef.dataset.adStatus === 'unfilled') {
-      containerRef.style.setProperty('display', 'none', 'important');
+      collapse();
       stopPolling();
       return;
     }
@@ -226,8 +248,14 @@
     max-width: 100% !important;
   }
 
-  /* unfilled 時は非表示 */
-  .adsense-container:has(> :global(ins.adsbygoogle[data-ad-status='unfilled'])) {
+  /* unfilled / タイムアウトで畳んだ枠は高さを残さない */
+  .adsense-container:has(> :global(ins.adsbygoogle[data-ad-status='unfilled'])),
+  .adsense-container:global(.ad-collapsed) {
     display: none !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    overflow: hidden;
+    visibility: hidden;
   }
+
 </style>

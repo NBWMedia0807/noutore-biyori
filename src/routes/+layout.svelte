@@ -46,6 +46,20 @@
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch (_) {}
+    // 未配信なら 160x600 の予約を畳む（手動サイドレール）
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      if (ins.dataset.adStatus === 'unfilled' || attempts > 40) {
+        clearInterval(timer);
+        if (ins.dataset.adStatus === 'unfilled' || !ins.querySelector('iframe')) {
+          container.style.display = 'none';
+          container.style.height = '0';
+          container.style.minHeight = '0';
+          ins.style.height = '0';
+        }
+      }
+    }, 100);
   }
 
   let sideRailPath = '';

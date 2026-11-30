@@ -6,8 +6,10 @@
 #   *.workers.dev の noindex は Worker がホスト名で付ける。
 # - 避ける時刻（日本時間）: 08:00 / 09:00 / 12:30 / 22:00 の前後。
 # - GitHub Secrets は試験と同じ（値はログに出さない）:
-#     CLOUDFLARE_API_TOKEN   … Account › Workers Scripts › Edit のみ
+#     CLOUDFLARE_API_TOKEN   … Account › Workers Scripts › Edit
+#                             デプロイ後のキャッシュ削除には Zone › Cache Purge も必要。
 #     CLOUDFLARE_ACCOUNT_ID
+#     任意: CF_PURGE_API_TOKEN / CF_ZONE_ID（Cache Purge 専用トークンとゾーン ID）
 name: Cloudflare Workers deploy (production script)
 
 on:
@@ -89,3 +91,34 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # デプロイ後、古い HTML が新しいハッシュ付き CSS を見失わないようゾーンキャッシュを消す。
+      # 必要な権限は Zone の Cache Purge。既存トークンが Workers Scripts Edit のみだと失敗する。
+      # その場合は CLOUDFLARE_API_TOKEN に Cache Purge を足すか、同じ値の CF_PURGE_API_TOKEN を Secrets に追加する。
+      - name: Purge Cloudflare cache
+        if: github.ref == 'refs/heads/deploy/cloudflare-production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_PURGE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || secrets.CF_ZONE_ID || secrets.CLOUDFLARE_ZONE_ID || 'f3e050b842a1aaac9c11315400b2d7dc' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo 'CLOUDFLARE_API_TOKEN / CF_PURGE_API_TOKEN がありません。キャッシュを消せませんでした。'
+            exit 1
+          fi
+          tmp="$(mktemp)"
+          code="$(curl -sS -o "$tmp" -w '%{http_code}' -X POST \
+            "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}')"
+          success="$(node -e 'let j=null;try{j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))}catch(e){} process.stdout.write(String(j&&j.success===true))' "$tmp")"
+          if [ "$code" = "403" ] || [ "$code" = "401" ]; then
+            echo "キャッシュ削除が HTTP ${code} で拒否されました。トークンに Zone の Cache Purge 権限が必要です。"
+            exit 1
+          fi
+          if [ "$code" != "200" ] || [ "$success" != "true" ]; then
+            echo "キャッシュ削除に失敗しました（HTTP ${code}）。"
+            exit 1
+          fi
+          echo 'noutorebiyori.com のキャッシュ削除を受け付けました。'
