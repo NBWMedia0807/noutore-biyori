@@ -296,6 +296,7 @@ Sanity に繋がらないときは `SKIP_SANITY=1` と `ENABLE_QUIZ_STUB=1` を 
 
 - Cache API はデータセンターごとです。全拠点から消すにはゾーンの purge が要ります。未設定のあいだ、他の拠点は TTL（既定 1 日）まで古いままです。
 - workers.dev では Cache API が効かないことがあります。キャッシュとパージの確認は、本番ドメインを付ける段階で行います。試験中に本番ゾーンの purge トークンは入れません。
+- フィードは `s-maxage` がないと `Cache-Tag: noutore-page` が付かず、公開時のタグ purge の対象外になります（max-age だけでも拠点の Cache API には入ります）。メルキー（`/rss/merkystyle.xml`）は 2026-11-30 にグノシーと同じ `max-age=60, s-maxage=900, stale-while-revalidate=86400, stale-if-error=86400` にしました。期限切れ後の最初の取得は Sanity まで行くので、クエリを軽く保つこと（記事ごとのサブクエリは避け、カテゴリごとに1回取る）。
 - `CF_PURGE_API_TOKEN` の権限は Zone › Cache Purge › Purge、ゾーンは `noutorebiyori.com` だけです。作り方: [API トークン](https://dash.cloudflare.com/profile/api-tokens) の Create Custom Token。
 
 ## IndexNow
