@@ -149,10 +149,18 @@ test('build flag maps the resized OG and JSON-LD image and preserves dimensions'
   register('data:text/javascript,' + encodeURIComponent(loader), import.meta.url);
   const { createPageSeo } = await import('../src/lib/seo.js');
   const seo = createPageSeo({ image: cdn + '?w=320&h=180', article: { title: 'Quiz' } });
-  const expected = proxy + '?w=1280&h=720&fit=max&fm=webp&q=80';
+  // 記事ページのシェア用画像は JPEG（Discover 対策）。
+  const expected = proxy + '?w=1280&h=720&fit=max&fm=jpg&q=80';
   assert.equal(seo.image, expected);
   assert.equal(seo.imageWidth, 1280);
   assert.equal(seo.imageHeight, 720);
   const article = seo.jsonld.find((item) => item?.['@type'] === 'NewsArticle');
   assert.deepEqual(article.image, [{ '@type': 'ImageObject', url: expected, width: 1280, height: 720 }]);
+
+  // 記事でないページ（トップ・一覧など）は従来どおり WebP。
+  const page = createPageSeo({ image: cdn });
+  assert.equal(page.image, proxy + '?w=1280&h=720&fit=max&fm=webp&q=80');
+  assert.equal(page.imageWidth, 1280);
+  assert.equal(page.imageHeight, 720);
+  assert.equal(page.jsonld.some((item) => item?.['@type'] === 'NewsArticle'), false);
 });
