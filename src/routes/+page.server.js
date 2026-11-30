@@ -23,7 +23,6 @@ import {
   isQuizStubEnabled
 } from '$lib/server/quiz-stub.js';
 import { mergeWithFallback } from '$lib/utils/quizPopularity.js';
-import { selectTodayQuizzes } from '$lib/utils/todayQuizzes.js';
 import { resolvePublishedDate } from '$lib/utils/publishedDate.js';
 
 export const prerender = false;
@@ -69,7 +68,7 @@ const HOME_QUERY = /* groq */ `
       defined(category._ref) &&
       category->slug.current == ^.slug
       ${QUIZ_PUBLISHED_FILTER}
-    ] | order(${QUIZ_ORDER_BY_PUBLISHED})[0...3]{
+    ] | order(${QUIZ_ORDER_BY_PUBLISHED})[0...2]{
       ${QUIZ_PREVIEW_PROJECTION}
     }
   }
@@ -159,7 +158,6 @@ const createStubHomePayload = ({ path, requestedPage, pageSize, offset }) => {
   return {
     newest,
     categories,
-    todayQuizzes: selectTodayQuizzes(requestedPage, newest, categories),
     seo,
     pagination: {
       currentPage: Math.min(requestedPage, totalPages),
@@ -248,7 +246,6 @@ export const load = async (event) => {
     return {
       newest,
       categories,
-      todayQuizzes: selectTodayQuizzes(requestedPage, newest, categories),
       seo,
       pagination: {
         currentPage: requestedPage,
@@ -265,7 +262,6 @@ export const load = async (event) => {
     return {
       newest: [],
       categories: [],
-      todayQuizzes: selectTodayQuizzes(requestedPage, [], []),
       seo,
       pagination: {
         currentPage: 1,
