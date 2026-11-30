@@ -1,5 +1,5 @@
 <script>
-  import ArticleCard from '$lib/components/ArticleCard.svelte';
+  import ArticleFeed from '$lib/components/ArticleFeed.svelte';
 
   export let quizzes = [];
   export let headingId = 'related-heading';
@@ -15,66 +15,7 @@
 
 {#if hasItems}
   <section class="related-section" aria-labelledby={headingId}>
-    <div class="related-header">
-      <h2 id={headingId}>{headingText}</h2>
-    </div>
-    <div class="related-grid">
-      {#each items as quiz (quiz.slug)}
-        <ArticleCard {quiz} />
-      {/each}
-    </div>
+    <h2 class="article-section-heading" id={headingId}>{headingText}</h2>
+    <ArticleFeed quizzes={items} />
   </section>
 {/if}
-
-<style>
-  .related-section {
-    background: #fffef6;
-    border-radius: 24px;
-    padding: 28px 24px 32px;
-    box-shadow: 0 18px 45px rgba(249, 115, 22, 0.14);
-    border: 1px solid rgba(248, 196, 113, 0.35);
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-  }
-
-  .related-header {
-    text-align: center;
-  }
-
-  .related-header h2 {
-    margin: 0;
-    font-size: 1.35rem;
-    color: #9a3412;
-    font-weight: 800;
-  }
-
-  /* PC: 3列 */
-  .related-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-  }
-
-  /* タブレット: 2列 */
-  @media (max-width: 1023px) {
-    .related-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  /* スマホ: 1列 */
-  @media (max-width: 639px) {
-    .related-grid {
-      grid-template-columns: 1fr;
-      gap: 12px;
-    }
-  }
-
-  @media (max-width: 768px) {
-    .related-section {
-      padding: 24px 18px 28px;
-      gap: 1.25rem;
-    }
-  }
-</style>

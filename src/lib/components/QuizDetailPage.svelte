@@ -185,16 +185,14 @@
 
 </script>
 
-<main class="quiz-detail hide-chrome">
+<article class="quiz-detail hide-chrome">
   <header class="quiz-header">
     {#if category}
-      <div class="quiz-meta-row">
-        <a class="category-chip" href={categoryUrl}>{category.title}</a>
-      </div>
+      <a class="category-chip" href={categoryUrl}>{category.title}</a>
     {/if}
     <h1 class="quiz-title">{doc.title}</h1>
     {#if publishedLabel}
-      <p class="quiz-date">公開日: {publishedLabel}</p>
+      <p class="quiz-date">公開日: <time datetime={publishedAt}>{publishedLabel}</time></p>
     {/if}
   </header>
 
@@ -236,9 +234,9 @@
   </div>
 
   {#if bodyHtml}
-    <section class="body content-card">
+    <section class="body">
       <div class="section-header">
-        <h2>問題</h2>
+        <h2 class="article-section-heading">問題</h2>
       </div>
       {#if bodyHtmlBottom && inlineCtaQuizzes.length > 0}
         <div class="section-body">{@html bodyHtmlTop}</div>
@@ -250,42 +248,47 @@
     </section>
   {/if}
 
-  {#if hints.length}
-    <div class="hints-toggle">
-      <button
-        type="button"
-        class="action-button hint-button"
-        aria-expanded={hintOpen}
-        aria-controls={hintsId}
-        on:click={toggleHints}
-      >
-        {hintOpen ? 'ヒントを隠す' : 'ヒントを見る'}
-      </button>
-    </div>
+  <section class="solve" aria-labelledby="solve-heading">
+    <h2 class="article-section-heading" id="solve-heading">
+      {hints.length ? 'ヒントと答え合わせ' : '答え合わせ'}
+    </h2>
+    {#if hints.length}
+      <div class="hints-toggle">
+        <button
+          type="button"
+          class="action-button hint-button"
+          aria-expanded={hintOpen}
+          aria-controls={hintsId}
+          on:click={toggleHints}
+        >
+          {hintOpen ? 'ヒントを隠す' : 'ヒントを見る'}
+        </button>
+      </div>
 
-    {#if hintOpen}
-      <section class="hints content-card" id={hintsId}>
-        <div class="section-header">
-          <h2>ヒント</h2>
-        </div>
-        <ul>
-          {#each hints as hint}
-            <li tabindex="-1">
-              {@html formatText(hint.text)}
-            </li>
-          {/each}
-        </ul>
-      </section>
+      {#if hintOpen}
+        <section class="hints" id={hintsId}>
+          <div class="section-header">
+            <h3 class="article-section-heading">ヒント</h3>
+          </div>
+          <ul>
+            {#each hints as hint}
+              <li tabindex="-1">
+                {@html formatText(hint.text)}
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
     {/if}
-  {/if}
 
-  <nav class="to-answer">
-    <a class="action-button primary" href={answerPath}>
-      正解ページへ進む
-      <span class="sr-only">次のページへ</span>
-      <span aria-hidden="true">→</span>
-    </a>
-  </nav>
+    <nav class="to-answer">
+      <a class="action-button primary" href={answerPath}>
+        正解ページへ進む
+        <span class="sr-only">次のページへ</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </nav>
+  </section>
 
   <!-- 誤クリック対策: ボタンと後続の広告の間に余白を確保 -->
   <div class="cta-ad-spacer" aria-hidden="true"></div>
@@ -305,17 +308,17 @@
 
   {#if categoryUrl}
     <nav class="category-nav">
-      <a class="action-button secondary" href={categoryUrl}>
+      <a class="category-link" href={categoryUrl}>
         {category.title}の問題一覧へ
         <span aria-hidden="true">→</span>
       </a>
     </nav>
   {/if}
-</main>
+</article>
 
 <style>
   .quiz-detail {
-    max-width: 820px;
+    max-width: 762px;
     margin: 24px auto 48px;
     padding: 0 16px 32px;
     display: flex;
@@ -325,70 +328,32 @@
   }
 
   .quiz-header {
-    text-align: center;
-    background: linear-gradient(135deg, rgba(255, 241, 204, 0.7), rgba(255, 255, 255, 0.9));
-    border-radius: 24px;
-    padding: 28px 24px 32px;
-    box-shadow: 0 18px 45px rgba(255, 193, 7, 0.18);
-    border: 1px solid rgba(250, 204, 21, 0.35);
-    backdrop-filter: blur(4px);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .quiz-meta-row {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
+    padding: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .category-chip {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    padding: 0.3rem 1rem;
-    border-radius: 999px;
-    background: linear-gradient(135deg, rgba(253, 224, 71, 0.6), rgba(251, 191, 36, 0.5));
-    border: 1.5px solid rgba(245, 158, 11, 0.5);
-    color: #78350f;
-    font-weight: 800;
-    font-size: 1rem;
-    text-decoration: none;
     min-height: 44px;
-    letter-spacing: 0.02em;
-    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.18);
-    transition: background 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  .category-chip::before {
-    content: '#';
-    opacity: 0.7;
-    font-weight: 900;
-  }
-
-  .category-chip:hover,
-  .category-chip:focus-visible {
-    background: linear-gradient(135deg, rgba(251, 191, 36, 0.75), rgba(245, 158, 11, 0.65));
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
-    outline: none;
+    color: #884000;
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-underline-offset: 0.2em;
   }
 
   .quiz-title {
-    font-size: clamp(1.8rem, 4vw, 2.4rem);
-    line-height: 1.4;
-    margin: 0;
-    color: #78350f;
-    font-weight: 800;
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    line-height: 1.45;
+    margin: 4px 0 8px;
+    overflow-wrap: anywhere;
   }
 
   .quiz-date {
     margin: 0;
-    color: #92400e;
-    font-weight: 600;
-    font-size: 0.95rem;
+    color: #555f6e;
+    font-size: 0.9rem;
   }
 
   .problem-image + .image-ad {
@@ -397,13 +362,8 @@
   }
 
   .problem-image {
-    margin: 0 auto;
-    text-align: center;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 249, 232, 0.9));
-    padding: 18px;
-    border-radius: 24px;
-    box-shadow: 0 12px 32px rgba(251, 191, 36, 0.22);
-    border: 1px solid rgba(253, 224, 71, 0.45);
+    margin-inline: auto;
+    width: 100%;
   }
 
   .problem-image picture,
@@ -411,31 +371,14 @@
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 18px;
-    box-shadow: 0 10px 25px rgba(249, 115, 22, 0.16);
   }
 
   .problem-image picture {
     overflow: hidden;
   }
 
-  .content-card {
-    background: var(--white);
-    border-radius: 24px;
-    padding: 28px 24px;
-    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
-    border: 1px solid rgba(248, 196, 113, 0.32);
-  }
-
   .section-header {
     margin-bottom: 16px;
-  }
-
-  .section-header h2 {
-    font-size: 1.25rem;
-    color: #92400e;
-    font-weight: 700;
-    margin: 0;
   }
 
   .section-body :global(p) {
@@ -457,9 +400,10 @@
 
   .cta-ad-spacer {
     min-height: 48px;
+    border-top: 1px solid #dce0e5;
   }
 
-  /* ボタン・カード近くの広告枠。上下に余白を確保し、未表示時の負マージン（トルツメ）も
+  /* 行やボタンの近くの広告枠。上下に余白を確保し、未表示時の負マージン（トルツメ）も
      適用しない（表示後に広告がボタンへ寄るのを防ぐ）。未配信なら枠ごと畳む */
   .ad-buffer {
     padding-block: 24px;
@@ -479,6 +423,27 @@
     margin-top: 24px;
   }
 
+  .category-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: #884000;
+    font-weight: 700;
+    text-underline-offset: 0.2em;
+  }
+
+  .solve {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+  }
+
+  .hints {
+    border-bottom: 1px solid #dce0e5;
+    padding-bottom: 16px;
+  }
+
   .hints-toggle,
   .to-answer,
   .category-nav {
@@ -487,8 +452,7 @@
   }
 
   .hints-toggle .action-button,
-  .to-answer .action-button,
-  .category-nav .action-button {
+  .to-answer .action-button {
     width: 100%;
   }
 
@@ -507,23 +471,12 @@
     font-size: 1.05rem;
     background: linear-gradient(135deg, #facc15, #f97316);
     color: #78350f;
-    box-shadow: 0 18px 32px rgba(249, 115, 22, 0.28);
-    transition:
-      transform 0.2s ease,
-      box-shadow 0.2s ease,
-      filter 0.2s ease;
+    transition: filter 0.2s ease;
     min-height: 48px;
   }
 
   .action-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 22px 36px rgba(234, 88, 12, 0.32);
     filter: brightness(1.03);
-  }
-
-  .action-button:active {
-    transform: translateY(0);
-    box-shadow: 0 12px 24px rgba(234, 88, 12, 0.24);
   }
 
   .action-button span[aria-hidden='true'] {
@@ -535,21 +488,10 @@
     color: #78350f;
   }
 
-  .secondary {
-    background: linear-gradient(135deg, #fef3c7, #fde68a);
-    color: #92400e;
-    box-shadow: 0 16px 30px rgba(250, 204, 21, 0.22);
-  }
-
   .hint-button {
     background: linear-gradient(135deg, #fde68a, #fcd34d);
     color: #92400e;
     padding-inline: 2rem;
-    box-shadow: 0 16px 28px rgba(250, 204, 21, 0.26);
-  }
-
-  .hint-button:hover {
-    box-shadow: 0 20px 32px rgba(234, 179, 8, 0.3);
   }
 
   /* 【修正】リストマーカーを消してスタイル調整 */
@@ -597,23 +539,9 @@
       margin-top: -20px;
     }
 
-    .quiz-header {
-      padding: 24px 18px 28px;
-    }
-
-    .content-card {
-      padding: 24px 18px;
-    }
-
     .action-button {
       width: 100%;
       padding-inline: 1.8rem;
-    }
-
-    .hints-toggle .action-button,
-    .to-answer .action-button,
-    .category-nav .action-button {
-      width: 100%;
     }
 
     .section-header {
