@@ -72,9 +72,10 @@ const composeDescription = (primary, extras = []) => {
 /**
  * Sanity CDN URL に OGP 用変換パラメータを付与する。
  * 1280×720px の枠内に収め、元のアスペクト比を維持する。
+ * 記事ページは Discover・SNS 向けに JPEG、それ以外は WebP にする。
  * Sanity 以外の URL はそのまま返す。
  */
-const buildOgImageUrl = (url) => {
+const buildOgImageUrl = (url, { format = 'webp' } = {}) => {
   if (!url || typeof url !== 'string') return url;
   if (!isSanityImageUrl(url)) return url;
   const imageUrl = new URL(url);
@@ -84,7 +85,7 @@ const buildOgImageUrl = (url) => {
   imageUrl.searchParams.set('w', String(OG_IMAGE_WIDTH));
   imageUrl.searchParams.set('h', String(OG_IMAGE_HEIGHT));
   imageUrl.searchParams.set('fit', 'max');
-  imageUrl.searchParams.set('fm', 'webp');
+  imageUrl.searchParams.set('fm', format);
   imageUrl.searchParams.set('q', '80');
   return imageUrl.href;
 };
@@ -237,7 +238,10 @@ export const createPageSeo = ({
   })();
 
   const sourceImage = image ? toAbsoluteUrl(image) : SITE.defaultOgImage;
-  const ogImage = toProxiedSanityImageUrl(buildOgImageUrl(sourceImage));
+  // 記事ページのシェア用画像（og:image・twitter:image・NewsArticle.image）は JPEG にする。
+  const ogImage = toProxiedSanityImageUrl(
+    buildOgImageUrl(sourceImage, { format: article ? 'jpg' : 'webp' })
+  );
   const usesSanityImage = isSanityImageUrl(sourceImage);
   const dimensions = usesSanityImage
     ? new URL(sourceImage).pathname.match(/-(\d+)x(\d+)\.[^/]+$/)
