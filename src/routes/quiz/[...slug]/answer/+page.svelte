@@ -1,4 +1,6 @@
 <script>
+  import ArticleCard from '$lib/components/ArticleCard.svelte';
+  import { resolvePublishedDate, formatPublishedDateLabel } from '$lib/utils/publishedDate.js';
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
   import { createSanityImageSet } from '$lib/utils/images.js';
@@ -9,29 +11,8 @@
   const { quiz } = data;
   $: nextChallenge = data.nextChallenge;
   const relatedQuizzes = Array.isArray(data?.related) ? data.related : [];
-  const relatedFallback = quiz?.answerImage?.asset?.url ?? '/logo.svg';
-
-  const nextChallengeImageSource = (challenge) =>
-    challenge?.problemImage?.asset
-      ? challenge.problemImage
-      : challenge?.mainImage?.asset
-        ? challenge.mainImage
-        : challenge?.answerImage?.asset
-          ? challenge.answerImage
-          : null;
-
-  $: nextChallengeThumb = (() => {
-    const image = nextChallengeImageSource(nextChallenge);
-    if (!image?.asset) return null;
-    const set = createSanityImageSet(image, {
-      width: 72,
-      height: 72,
-      quality: 70,
-      fallbackUrl: image.asset.url || relatedFallback
-    });
-    return set?.src ? set : null;
-  })();
-
+  const publishedDate = resolvePublishedDate(quiz, quiz.slug);
+  const publishedLabel = formatPublishedDateLabel(publishedDate, { context: quiz.slug });
 
   // 正解画像: 原寸URL直貼りをやめ、Sanity変換（リサイズ + auto format）に統一
   const answerImageSet = quiz?.answerImage?.asset
@@ -107,13 +88,15 @@
   const questionPath = quizHref(quiz);
 </script>
 
-<main class="answer-page hide-chrome">
+<article class="answer-page hide-chrome">
   <header class="quiz-header">
-    <p class="quiz-meta" aria-hidden="true">答え合わせ</p>
     {#if quiz.category?.title && quiz.category?.slug}
       <a class="category-chip" href={`/category/${quiz.category.slug}`}>{quiz.category.title}</a>
     {/if}
     <h1 class="quiz-title">{quiz.title}｜正解</h1>
+    {#if publishedLabel}
+      <p class="quiz-date">公開日: <time datetime={publishedDate}>{publishedLabel}</time></p>
+    {/if}
   </header>
 
   {#if answerImageSet?.src}
@@ -137,9 +120,9 @@
   </div>
 
   {#if answerHtml}
-    <section class="answer-explanation content-card">
+    <section class="answer-explanation">
       <div class="section-header">
-        <h2>解説</h2>
+        <h2 class="article-section-heading">解説</h2>
       </div>
       <div class="section-body">{@html answerHtml}</div>
     </section>
@@ -149,35 +132,17 @@
 
   {#if nextChallenge}
     <section class="next-challenge">
-      <h2 class="next-challenge__title">さらにもう一問！</h2>
-      <a
-        href={quizHref(nextChallenge)}
-        class="action-button next-challenge__button"
+      <h2 class="article-section-heading">さらにもう一問！</h2>
+      <ArticleCard
+        quiz={nextChallenge}
+        compactThumbnail
         on:click={() =>
           sendEvent('next_challenge_click', {
             next_quiz_slug: nextChallenge.slug,
             category_slug: nextChallenge.category.slug,
             source: 'answer_page',
           })}
-      >
-        {#if nextChallengeThumb}
-          <img
-            class="next-challenge__thumb"
-            src={nextChallengeThumb.src}
-            srcset={nextChallengeThumb.srcset}
-            sizes="72px"
-            alt=""
-            width="72"
-            height="72"
-            loading="lazy"
-            decoding="async"
-          />
-        {/if}
-        <span class="next-challenge__label">
-          {nextChallenge.title}
-          <span aria-hidden="true">→</span>
-        </span>
-      </a>
+      />
     </section>
   {/if}
 
@@ -196,19 +161,16 @@
   </div>
 
   <section class="closing">
-    <div class="closing-card">
-      <p>{closingText || closingDefault}</p>
-    </div>
+    <p>{closingText || closingDefault}</p>
   </section>
 
-  <!-- 正解ページ: 締めの後の広告（ボタン・次問カードから離す） -->
+  <!-- 正解ページ: 締めの後の広告（ボタン・次問リンクから離す） -->
   <div class="ad-buffer">
     <AdSense slot="5428887502" />
   </div>
 
   <RelatedQuizSection
     quizzes={relatedQuizzes}
-    fallbackImageUrl={relatedFallback}
     headingId="related-answer-heading"
   />
 
@@ -219,7 +181,7 @@
 
   {#if data.arithmeticLinks?.length}
     <section class="arithmetic-links" aria-labelledby="arithmetic-links-heading">
-      <h2 id="arithmetic-links-heading">ほかの計算クイズに挑戦</h2>
+      <h2 class="article-section-heading" id="arithmetic-links-heading">ほかの計算クイズに挑戦</h2>
       <ul>
         {#each data.arithmeticLinks as link}
           <li><a href={quizHref(link)}>{link.title}</a></li>
@@ -227,19 +189,28 @@
       </ul>
     </section>
   {/if}
-</main>
+</article>
 
 <style>
   .arithmetic-links {
     margin-top: 24px;
   }
 
-  .arithmetic-links li + li {
-    margin-top: 8px;
+  .arithmetic-links ul {
+    list-style: none;
+  }
+
+  .arithmetic-links a {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding-block: 8px;
+    border-bottom: 1px solid #dce0e5;
+    font-weight: 700;
   }
 
   .answer-page {
-    max-width: 820px;
+    max-width: 762px;
     margin: 24px auto 56px;
     padding: 0 16px 32px;
     display: flex;
@@ -249,49 +220,31 @@
   }
 
   .quiz-header {
-    text-align: center;
-    background: linear-gradient(135deg, rgba(255, 237, 213, 0.72), rgba(255, 255, 255, 0.94));
-    border-radius: 24px;
-    padding: 28px 24px 32px;
-    box-shadow: 0 18px 45px rgba(251, 146, 60, 0.18);
-    border: 1px solid rgba(253, 186, 116, 0.35);
-    backdrop-filter: blur(4px);
+    padding: 0;
+    background: none;
+    box-shadow: none;
   }
 
-  .quiz-meta {
-    font-size: 0.85rem;
-    letter-spacing: 0.08em;
-    color: #9a3412;
-    font-weight: 700;
-    margin-bottom: 8px;
+  .quiz-date {
+    color: #555f6e;
+    font-size: 0.9rem;
   }
 
   .category-chip {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    margin-bottom: 8px;
-    padding: 0.3rem 1rem;
-    border: 1px solid #f59e0b;
-    border-radius: 999px;
-    background: #fef3c7;
-    color: #78350f;
-    font-size: 1rem;
-    font-weight: 800;
-    text-decoration: none;
-  }
-
-  .category-chip:hover,
-  .category-chip:focus-visible {
-    text-decoration: underline;
+    color: #884000;
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-underline-offset: 0.2em;
   }
 
   .quiz-title {
-    font-size: clamp(1.7rem, 3.8vw, 2.35rem);
-    line-height: 1.4;
-    margin-bottom: 12px;
-    color: #7c2d12;
-    font-weight: 800;
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    line-height: 1.45;
+    margin: 4px 0 8px;
+    overflow-wrap: anywhere;
   }
 
   .answer-image + .image-ad {
@@ -300,40 +253,18 @@
   }
 
   .answer-image {
-    margin: 0 auto;
-    text-align: center;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 247, 237, 0.92));
-    padding: 18px;
-    border-radius: 24px;
-    box-shadow: 0 12px 32px rgba(251, 191, 36, 0.18);
-    border: 1px solid rgba(254, 215, 170, 0.45);
+    margin-inline: auto;
+    width: 100%;
   }
 
   .answer-image img {
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 18px;
-    box-shadow: 0 10px 25px rgba(248, 113, 113, 0.16);
-  }
-
-  .content-card {
-    background: var(--white);
-    border-radius: 24px;
-    padding: 28px 24px;
-    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
-    border: 1px solid rgba(248, 196, 113, 0.28);
   }
 
   .section-header {
     margin-bottom: 16px;
-  }
-
-  .section-header h2 {
-    font-size: 1.25rem;
-    color: #b91c1c;
-    font-weight: 700;
-    margin: 0;
   }
 
   .section-body :global(p) {
@@ -350,7 +281,6 @@
     font-size: 0.85rem;
     color: #6b7280;
     line-height: 1.7;
-    text-align: center;
     margin: 0;
   }
 
@@ -366,33 +296,24 @@
     font-weight: 700;
     letter-spacing: 0.02em;
     font-size: 1.05rem;
+    min-height: 48px;
     background: linear-gradient(135deg, #facc15, #f97316);
     color: #78350f;
-    box-shadow: 0 18px 32px rgba(249, 115, 22, 0.28);
-    transition:
-      transform 0.2s ease,
-      box-shadow 0.2s ease,
-      filter 0.2s ease;
+    transition: filter 0.2s ease;
   }
 
   .action-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 22px 36px rgba(234, 88, 12, 0.32);
     filter: brightness(1.03);
-  }
-
-  .action-button:active {
-    transform: translateY(0);
-    box-shadow: 0 12px 24px rgba(234, 88, 12, 0.24);
   }
 
   .secondary {
     background: linear-gradient(135deg, #fde68a, #fbbf24);
     color: #92400e;
-    box-shadow: 0 16px 28px rgba(250, 204, 21, 0.26);
   }
 
   .back-nav {
+    border-top: 1px solid #dce0e5;
+    padding-top: 12px;
     display: flex;
     justify-content: center;
   }
@@ -402,64 +323,15 @@
   }
 
   .closing {
-    margin: 0;
-  }
-
-  .closing-card {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(255, 248, 227, 0.94));
-    border-radius: 22px;
-    padding: 24px 22px;
-    text-align: center;
-    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.08);
-    border: 1px solid rgba(254, 215, 170, 0.35);
-    color: #92400e;
+    border-block: 1px solid #dce0e5;
+    padding-block: 16px;
     line-height: 1.8;
     white-space: pre-line;
   }
 
   /* ── さらにもう一問 ─────────────────── */
   .next-challenge {
-    background: #fffef6;
-    border-radius: 24px;
-    padding: 28px 24px 32px;
-    box-shadow: 0 18px 45px rgba(249, 115, 22, 0.14);
-    border: 1px solid rgba(248, 196, 113, 0.35);
-    /* 画像下広告・解説が空でも「さらにもう一問」が広告に密着しないよう余白 */
     margin-top: 24px;
-  }
-
-  .next-challenge__title {
-    text-align: center;
-    font-size: 1.35rem;
-    font-weight: 800;
-    margin: 0 0 20px;
-    color: #9a3412;
-  }
-
-  .next-challenge__button {
-    width: 100%;
-    min-height: 72px;
-    font-size: 1.125rem;
-    white-space: normal;
-    text-align: left;
-    background: linear-gradient(135deg, #facc15, #f97316);
-    color: #78350f;
-    gap: 12px;
-    padding: 8px 16px 8px 8px;
-  }
-
-  .next-challenge__thumb {
-    width: 72px;
-    height: 72px;
-    flex-shrink: 0;
-    border-radius: 12px;
-    object-fit: cover;
-    background: #fff;
-  }
-
-  .next-challenge__label {
-    flex: 1;
-    min-width: 0;
   }
 
   /* 広告がまだ表示されていない（読み込み中／未配信）枠が
@@ -471,10 +343,11 @@
 
   .cta-ad-spacer {
     min-height: 48px;
+    border-top: 1px solid #dce0e5;
   }
 
-  /* ボタン・カード近くの広告枠。上下に余白を確保し、未表示時の負マージン（トルツメ）も
-     適用しない（表示後に広告がボタンやカードへ寄るのを防ぐ）。未配信なら枠ごと畳む */
+  /* 行やボタンの近くの広告枠。上下に余白を確保し、未表示時の負マージン（トルツメ）も
+     適用しない（表示後に広告が行やボタンへ寄るのを防ぐ）。未配信なら枠ごと畳む */
   .ad-buffer {
     padding-block: 24px;
   }
@@ -497,14 +370,6 @@
 
     .answer-page > :global(.adsense-container:not(.revealed):not(.ad-reserved)) {
       margin-top: -20px;
-    }
-
-    .quiz-header {
-      padding: 24px 18px 28px;
-    }
-
-    .content-card {
-      padding: 24px 18px;
     }
 
     .action-button {
