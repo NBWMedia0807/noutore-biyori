@@ -62,7 +62,7 @@
         <h2 id="category-heading">
           <SectionIcon name="home-icon" className="section-icon" /> カテゴリ別クイズ
         </h2>
-        <p>得意なジャンルを選んで、レベルに合わせて問題を探しましよう。</p>
+        <p>得意なジャンルを選んで、レベルに合わせて問題を探しましょう。</p>
       </header>
 
       <div class="category-grid">
