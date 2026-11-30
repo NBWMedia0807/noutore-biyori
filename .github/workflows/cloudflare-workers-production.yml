@@ -73,6 +73,9 @@ jobs:
           # 公開の GA4 測定 ID（プロパティ 498385647）。リポジトリ変数が空でも本番バンドルに入れる。
           # workers.dev では shouldMeasureHostname が計測しない。
           VITE_GA_ID: ${{ vars.VITE_GA_ID || 'G-855Y7S6M95' }}
+          # 画像を自社ドメイン /img 経由で配信し、Sanity帯域を減らす（PR #621。既定はオフ）。
+          # 'on' / '1' / 'true' で有効。戻すときはリポジトリ変数またはこの値を off にして再デプロイ。
+          VITE_SANITY_IMAGE_PROXY: ${{ vars.VITE_SANITY_IMAGE_PROXY || 'on' }}
 
       - name: Refuse routes and staging noindex headers
         run: node scripts/check-cloudflare-production-config.mjs
