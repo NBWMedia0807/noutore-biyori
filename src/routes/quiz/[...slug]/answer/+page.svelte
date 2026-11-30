@@ -11,6 +11,28 @@
   const relatedQuizzes = Array.isArray(data?.related) ? data.related : [];
   const relatedFallback = quiz?.answerImage?.asset?.url ?? '/logo.svg';
 
+  const nextChallengeImageSource = (challenge) =>
+    challenge?.problemImage?.asset
+      ? challenge.problemImage
+      : challenge?.mainImage?.asset
+        ? challenge.mainImage
+        : challenge?.answerImage?.asset
+          ? challenge.answerImage
+          : null;
+
+  $: nextChallengeThumb = (() => {
+    const image = nextChallengeImageSource(nextChallenge);
+    if (!image?.asset) return null;
+    const set = createSanityImageSet(image, {
+      width: 72,
+      height: 72,
+      quality: 70,
+      fallbackUrl: image.asset.url || relatedFallback
+    });
+    return set?.src ? set : null;
+  })();
+
+
   // 正解画像: 原寸URL直貼りをやめ、Sanity変換（リサイズ + auto format）に統一
   const answerImageSet = quiz?.answerImage?.asset
     ? createSanityImageSet(quiz.answerImage, {
@@ -138,8 +160,23 @@
             source: 'answer_page',
           })}
       >
-        {nextChallenge.title}
-        <span aria-hidden="true">→</span>
+        {#if nextChallengeThumb}
+          <img
+            class="next-challenge__thumb"
+            src={nextChallengeThumb.src}
+            srcset={nextChallengeThumb.srcset}
+            sizes="72px"
+            alt=""
+            width="72"
+            height="72"
+            loading="lazy"
+            decoding="async"
+          />
+        {/if}
+        <span class="next-challenge__label">
+          {nextChallenge.title}
+          <span aria-hidden="true">→</span>
+        </span>
       </a>
     </section>
   {/if}
@@ -401,12 +438,28 @@
 
   .next-challenge__button {
     width: 100%;
-    min-height: 56px;
+    min-height: 72px;
     font-size: 1.125rem;
     white-space: normal;
-    text-align: center;
+    text-align: left;
     background: linear-gradient(135deg, #facc15, #f97316);
     color: #78350f;
+    gap: 12px;
+    padding: 8px 16px 8px 8px;
+  }
+
+  .next-challenge__thumb {
+    width: 72px;
+    height: 72px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #fff;
+  }
+
+  .next-challenge__label {
+    flex: 1;
+    min-width: 0;
   }
 
   /* 広告がまだ表示されていない（読み込み中／未配信）枠が
@@ -426,8 +479,13 @@
     padding-block: 24px;
   }
 
-  .ad-buffer:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])) {
+  .ad-buffer:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])),
+  .ad-buffer:has(:global(.adsense-container.ad-collapsed)),
+  .image-ad:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])),
+  .image-ad:has(:global(.adsense-container.ad-collapsed)) {
     display: none;
+    padding: 0;
+    margin: 0;
   }
 
 

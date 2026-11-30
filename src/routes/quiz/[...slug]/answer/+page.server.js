@@ -42,7 +42,10 @@ const candidateFields = /* groq */ `{
   title,
   "slug": slug.current,
   category->{ title, "slug": slug.current },
-  "publishedAt": ${QUIZ_PUBLISHED_FIELD}
+  "publishedAt": ${QUIZ_PUBLISHED_FIELD},
+  problemImage{ asset->{ _id, url, metadata } },
+  mainImage{ asset->{ _id, url, metadata } },
+  answerImage{ asset->{ _id, url, metadata } }
 }`;
 const nextChallengeQuery = /* groq */ `{
   "newer": *[${candidateFilter} && ${publishedTime} > dateTime($publishedAt)]

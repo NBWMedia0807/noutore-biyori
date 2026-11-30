@@ -10,11 +10,11 @@ const source = readFileSync(
   'utf8'
 );
 
-const match = source.match(/function pushAd\(\) \{[\s\S]*?\n  \}\n\n  function startPolling/);
+const match = source.match(/function pushAd\(\) \{[\s\S]*?return true;\n  \}/);
 if (!match) {
   throw new Error('AdSense.svelte から pushAd() を取り出せませんでした');
 }
-const pushAdFn = match[0].replace(/\n\n  function startPolling$/, '');
+const pushAdFn = match[0];
 
 function runPushAd({ isConnected = true, adsbygoogleStatus = undefined, pushedPath = '', currentPath = '/quiz/a', destroyed = false, allowed = true } = {}) {
   let pushes = 0;
@@ -78,4 +78,10 @@ test('同じパスでは二重 push も二重ポーリングもしない', () =>
   assert.equal(out.result, false);
   assert.equal(out.pushes, 0);
   assert.equal(out.polls, 0);
+});
+
+test('未配信やタイムアウトでは枠を畳み、空の枠を表示しない', () => {
+  assert.match(source, /function collapse\(/);
+  assert.match(source, /COLLAPSE_AFTER_MS = 4000/);
+  assert.doesNotMatch(source, /if \(attempts > 100\) \{\s*reveal\(\)/);
 });
