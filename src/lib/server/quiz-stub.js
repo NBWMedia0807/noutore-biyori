@@ -44,6 +44,7 @@ const STUB_QUIZZES = [
     category: { title: 'マッチ棒クイズ', slug: 'matchstick' },
     mainImage: null,
     problemImage: null,
+    problemText: '2 < 3 & 4 > 1',
     problemDescription: 'マッチ棒を一本だけ動かして正しい式にしてください。',
     hints: [
       { _type: 'block', children: [{ _type: 'span', text: 'ヒント1: 記号を変化させると解決できるかも。' }] }
@@ -206,7 +207,9 @@ const STUB_QUIZZES = [
     title,
     category: { title: '計算クイズ', slug: 'math-quiz' },
     quizType: 'arithmetic',
+    problemText: id === 'order' ? '120 ÷ (9 − 3) × (7 − 2) − 8' : undefined,
     problemDescription: '式の答えを求めてください。',
+    answerImage: id === 'order' ? { asset: { url: '/stub-calculation-solution.svg' } } : null,
     answerExplanation: '計算の順番に注意して式を解きます。',
     publishedAt: `2024-02-0${index + 1}T00:00:00Z`
   }))

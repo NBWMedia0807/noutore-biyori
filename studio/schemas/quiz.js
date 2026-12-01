@@ -139,6 +139,14 @@ export default defineType({
       }
     }),
     defineField({
+      name: 'problemText',
+      title: '問題の式・問題文（テキスト）',
+      type: 'text',
+      rows: 3,
+      group: 'content',
+      description: '問題画像に写っている式や問題文そのもの。答えは書かない。空なら非表示。'
+    }),
+    defineField({
       name: 'problemDescription',
       title: '問題文',
       type: 'array',

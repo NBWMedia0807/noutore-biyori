@@ -51,10 +51,9 @@ const Q = /* groq */ `*[
   hint,
   hints,
   body,
+  problemText,
   problemDescription,
   closingMessage,
-  answerImage{ asset->{ url, metadata } },
-  answerExplanation,
   publishedAt,
   _createdAt,
   _updatedAt,
@@ -132,7 +131,8 @@ export async function load({ params, url, setHeaders }) {
   // 非公開化された記事は 410 Gone、本当に存在しない場合のみ 404
   if (!doc) await throwGoneOrNotFound(quizSlug);
 
-  const normalizedDoc = ensurePublishedAt(doc, doc?._id ?? quizSlug);
+  const { answerImage, answerExplanation, ...problemDoc } = doc;
+  const normalizedDoc = ensurePublishedAt(problemDoc, doc?._id ?? quizSlug);
 
   // リダイレクト先へクエリ文字列を引き継ぐ。
   // Gunosy へ配信する記事URLはこの形式で UTM が付いているため、

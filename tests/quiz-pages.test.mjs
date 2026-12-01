@@ -233,3 +233,29 @@ test('math-quiz の正解ページにほかの計算クイズへのリンクが�
   assert.match(relatedSection, /<h2\b[^>]*\bid="arithmetic-links-heading"[^>]*>ほかの計算クイズに挑戦<\/h2>/);
   assert.match(relatedSection, /href="\/quiz\/arithmetic-quiz\/stub-brackets"/);
 });
+
+test('問題セクションに式を表示し、解答データはHTMLに含めない', async () => {
+  const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-order');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html.replace(/<!--[^>]*-->/g, ''),
+    /<h2[^>]*>問題<\/h2>\s*<\/div>\s*<p class="problem-text[^"]*">120 ÷ \(9 − 3\) × \(7 − 2\) − 8<\/p>[\s\S]*?式の答えを求めてください。/
+  );
+  assert.doesNotMatch(html, /計算の順番に注意して式を解きます。|stub-calculation-solution\.svg/);
+});
+
+test('既存相当の記事では canonical ページに従来の問題文を表示する', async () => {
+  const { response } = await fetchWithLog('/category/sample-category/sample-quiz-a');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<h2[^>]*>問題<\/h2>[\s\S]*?図形の位置関係から隠れた規則を見つけてください。/);
+  assert.doesNotMatch(html, /<p class="problem-text|図形の位置を数字に置き換えると答えが導けます。/);
+});
+
+test('canonical ページでは問題テキストのHTML特殊文字をエスケープする', async () => {
+  const { response } = await fetchWithLog('/category/matchstick/sample-quiz-b');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<p class="problem-text[^"]*">2 &lt; 3 &amp; 4 (?:>|&gt;) 1<\/p>/);
+});
