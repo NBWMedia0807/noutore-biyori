@@ -1,0 +1,160 @@
+// AdSense の vignette ハッシュと、Google の全画面ゲートに使われる DOM を監視する。
+// DOM の名前は Google の公開 API ではないため、可視でビューポートの大半を覆う
+// fixed 要素（または fixed 内の要素）に限定する。通常広告、アンカー、サイドレール、
+// googlefcPresent の信号用 iframe、サイトメニューはこの条件の対象外。
+const OVERLAY_SELECTOR = [
+  '#google_vignette',
+  '#goog-content-pause-scrim',
+  '#goog-continue-reading-wrapper',
+  'iframe[src*="fundingchoicesmessages.google.com"]:not([name="googlefcPresent"])'
+].join(',');
+const VIGNETTE_HASH = '#google_vignette';
+
+// 動画と閉じる操作の時間を確保しつつ、信号が残った場合も10分で背面を解放する。
+const MAX_LOCK_MS = 10 * 60 * 1000;
+const SCROLL_STYLES = {
+  'overflow-x': 'hidden',
+  'overflow-y': 'hidden',
+  'overscroll-behavior-x': 'none',
+  'overscroll-behavior-y': 'none'
+};
+
+function applyStyles(style, properties) {
+  const original = Object.entries(properties).map(([name, value]) => [
+    name, value, style.getPropertyValue(name), style.getPropertyPriority(name)
+  ]);
+  for (const [name, value] of original) style.setProperty(name, value, 'important');
+  return () => {
+    for (const [name, value, previous, priority] of original) {
+      if (style.getPropertyValue(name) === value && style.getPropertyPriority(name) === 'important') {
+        if (previous) style.setProperty(name, previous, priority);
+        else style.removeProperty(name);
+      }
+    }
+  };
+}
+
+function isFullscreenOverlay(win, element) {
+  if (!element.isConnected || element.closest('#site-menu, .menu-overlay')) return false;
+  const { left, right, top, bottom } = element.getBoundingClientRect();
+  const width = Math.min(right, win.innerWidth) - Math.max(left, 0);
+  const height = Math.min(bottom, win.innerHeight) - Math.max(top, 0);
+  if (width < win.innerWidth * 0.9 || height < win.innerHeight * 0.7) return false;
+
+  let fixed = false;
+  for (let node = element; node; node = node.parentElement) {
+    const style = win.getComputedStyle(node);
+    if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0') {
+      return false;
+    }
+    // ロックで固定した body 自体を、広告の固定コンテナとして数えない。
+    if (node === win.document.body || node === win.document.documentElement) continue;
+    fixed ||= style.position === 'fixed';
+  }
+  return fixed;
+}
+
+export function startRewardedScrollLock(win, { timeoutMs = MAX_LOCK_MS } = {}) {
+  const doc = win.document;
+  const root = doc.documentElement;
+  let lock;
+  let timer;
+  let frame;
+  let suspended = false;
+  let timedOut = new Set();
+
+  function unlock() {
+    if (!lock) return;
+    win.clearTimeout(timer);
+    const { restoreBody, restoreRoot, top } = lock;
+    lock = undefined;
+    restoreBody();
+    restoreRoot();
+    win.scrollTo({ top, left: 0, behavior: 'instant' });
+  }
+
+  function activeOverlays() {
+    const active = [...doc.querySelectorAll(OVERLAY_SELECTOR)].filter((element) =>
+      isFullscreenOverlay(win, element)
+    );
+    if (win.location.hash === VIGNETTE_HASH) active.push(VIGNETTE_HASH);
+    return active;
+  }
+
+  function sync() {
+    if (suspended || doc.visibilityState === 'hidden') return;
+    const active = activeOverlays();
+    for (const signal of timedOut) {
+      if (!active.includes(signal)) timedOut.delete(signal);
+    }
+    if (active.every((signal) => timedOut.has(signal))) {
+      unlock();
+      return;
+    }
+    if (lock) return;
+
+    const top = win.scrollY;
+    const restoreRoot = applyStyles(root.style, SCROLL_STYLES);
+    const restoreBody = applyStyles(doc.body.style, {
+      ...SCROLL_STYLES,
+      position: 'fixed',
+      top: `${-top}px`,
+      left: '0px',
+      right: '0px',
+      width: '100%'
+    });
+    lock = { top, restoreRoot, restoreBody };
+    timer = win.setTimeout(() => {
+      timedOut = new Set(activeOverlays());
+      unlock();
+    }, timeoutMs);
+  }
+
+  const observer = new win.MutationObserver(() => {
+    if (frame !== undefined) return;
+    frame = win.requestAnimationFrame(() => {
+      frame = undefined;
+      sync();
+    });
+  });
+  const onPageHide = () => {
+    suspended = true;
+    unlock();
+  };
+  const onPageShow = () => {
+    suspended = false;
+    sync();
+  };
+  const onVisibilityChange = () => {
+    if (doc.visibilityState === 'hidden') unlock();
+    else sync();
+  };
+
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['style', 'class', 'hidden', 'id', 'src', 'name']
+  });
+  win.addEventListener('resize', sync);
+  win.addEventListener('pagehide', onPageHide);
+  win.addEventListener('pageshow', onPageShow);
+  doc.addEventListener('visibilitychange', onVisibilityChange);
+  sync();
+
+  return {
+    sync,
+    restoreToTop() {
+      if (lock) lock.top = 0;
+    },
+    stop() {
+      observer.disconnect();
+      if (frame !== undefined) win.cancelAnimationFrame(frame);
+      win.removeEventListener('resize', sync);
+      win.removeEventListener('pagehide', onPageHide);
+      win.removeEventListener('pageshow', onPageShow);
+      doc.removeEventListener('visibilitychange', onVisibilityChange);
+      unlock();
+    }
+  };
+}

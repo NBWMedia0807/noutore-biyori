@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { startRewardedScrollLock } from '../src/lib/rewarded-scroll-lock.js';
+
+function style() {
+  const values = new Map();
+  return {
+    getPropertyValue: (name) => values.get(name)?.[0] ?? '',
+    getPropertyPriority: (name) => values.get(name)?.[1] ?? '',
+    setProperty: (name, value, priority) => values.set(name, [value, priority]),
+    removeProperty: (name) => values.delete(name)
+  };
+}
+
+function fixture() {
+  const root = { style: style() };
+  const body = { style: style(), parentElement: root };
+  const doc = Object.assign(new EventTarget(), {
+    documentElement: root,
+    body,
+    visibilityState: 'visible'
+  });
+  let overlay;
+  let mutate;
+  let runFrame;
+  let expire;
+  const restored = [];
+  const win = Object.assign(new EventTarget(), {
+    document: doc,
+    location: { hash: '' },
+    innerWidth: 400,
+    innerHeight: 800,
+    scrollY: 480,
+    scrollTo: ({ top }) => restored.push(top),
+    getComputedStyle: (node) => node.computed ?? { visibility: 'visible' },
+    setTimeout: (callback, ms) => {
+      assert.equal(ms, 5);
+      expire = callback;
+    },
+    clearTimeout: () => { expire = undefined; },
+    requestAnimationFrame: (callback) => {
+      runFrame = callback;
+      return 1;
+    },
+    cancelAnimationFrame: () => { runFrame = undefined; },
+    MutationObserver: class {
+      constructor(callback) { mutate = callback; }
+      observe() {}
+      disconnect() { mutate = undefined; }
+    }
+  });
+  doc.querySelectorAll = (selector) => {
+    if (!overlay) return [];
+    assert.match(selector, /#goog-content-pause-scrim/);
+    assert.match(selector, /:not\(\[name="googlefcPresent"\]\)/);
+    return overlay.name === 'googlefcPresent' ? [] : [overlay];
+  };
+  const lock = startRewardedScrollLock(win, { timeoutMs: 5 });
+  return {
+    body, root, win, doc, restored, lock,
+    update(next) {
+      overlay = next && Object.freeze({
+        isConnected: true,
+        closest: () => null,
+        parentElement: body,
+        computed: { visibility: 'visible', position: 'fixed' },
+        getBoundingClientRect: () => ({ left: 0, right: 400, top: 0, bottom: 800 }),
+        ...next
+      });
+      mutate();
+      runFrame();
+    },
+    expire: () => expire(),
+    isLocked: () => body.style.getPropertyValue('position') === 'fixed'
+  };
+}
+
+test('全面広告を監視してロックし、消えたら元の位置とインラインスタイルを復元する', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.root.style.setProperty('overflow-x', 'clip', 'important');
+  f.body.style.setProperty('top', '7px');
+  const adStyle = Object.freeze({ position: 'fixed', height: '100%' });
+
+  f.update({ style: adStyle });
+  assert.equal(f.body.style.getPropertyValue('top'), '-480px');
+  f.win.scrollY = 0;
+  f.lock.sync();
+  f.body.style.setProperty('width', '98%');
+  f.update(null);
+
+  assert.equal(f.isLocked(), false);
+  assert.deepEqual(f.restored, [480]);
+  assert.equal(f.body.style.getPropertyValue('top'), '7px');
+  assert.equal(f.body.style.getPropertyValue('width'), '98%');
+  assert.equal(f.root.style.getPropertyValue('overflow-x'), 'clip');
+  assert.equal(f.root.style.getPropertyPriority('overflow-x'), 'important');
+});
+
+test('下部アンカー、信号用 iframe、不可視広告、サイトメニューはロックしない', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  for (const overlay of [
+    { getBoundingClientRect: () => ({ left: 0, right: 400, top: 740, bottom: 800 }) },
+    { name: 'googlefcPresent' },
+    { computed: { visibility: 'hidden', position: 'fixed' } },
+    { closest: () => ({}) }
+  ]) {
+    f.update(overlay);
+    assert.equal(f.isLocked(), false);
+  }
+  assert.deepEqual(f.restored, []);
+});
+
+test('タイムアウトした広告は再ロックせず、新しい広告はロックする', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.update({});
+  f.expire();
+  f.lock.sync();
+  assert.equal(f.isLocked(), false);
+  f.update({});
+  assert.equal(f.isLocked(), true);
+  f.win.dispatchEvent(new Event('pagehide'));
+  f.lock.sync();
+  assert.equal(f.isLocked(), false);
+  f.win.dispatchEvent(new Event('pageshow'));
+  assert.equal(f.isLocked(), true);
+});
+
+test('タブ非表示で解除し、復帰と vignette の TOP 指定を処理する', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.win.location.hash = '#google_vignette';
+  f.lock.sync();
+  assert.equal(f.isLocked(), true);
+  f.doc.visibilityState = 'hidden';
+  f.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.deepEqual(f.restored, [480]);
+  f.doc.visibilityState = 'visible';
+  f.doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(f.isLocked(), true);
+  f.lock.restoreToTop();
+  f.win.location.hash = '';
+  f.lock.sync();
+  assert.deepEqual(f.restored, [480, 0]);
+});
