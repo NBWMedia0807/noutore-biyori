@@ -9,6 +9,7 @@
   import SEO from '$lib/components/SEO.svelte';
   import { shouldNoindexForQuery } from '$lib/utils/trackingParams.js';
   import { isWorkersDevHost } from '$lib/staging-host.js';
+  import { startRewardedScrollLock } from '$lib/rewarded-scroll-lock.js';
   import { SIDE_RAIL_SLOT } from '$lib/config/ads.js';
   import { env } from '$env/dynamic/public';
   const PUBLIC_PUBLISHER_CENTER_VERIFICATION = env.PUBLIC_PUBLISHER_CENTER_VERIFICATION ?? '';
@@ -199,11 +200,13 @@
     }
     const scrollToTop = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     scrollToTop();
+    const rewardedScrollLock = startRewardedScrollLock(window);
 
     // 全画面広告（vignette/インタースティシャル/オファーウォール）は閉じる際に
     // スクロールロックを解除して「広告表示前の位置」へ復元するため、TOPに戻らない。
     // 復元処理に勝てるよう、複数回に分けてTOPへ戻す。
     const forceScrollTop = () => {
+      rewardedScrollLock.restoreToTop();
       scrollToTop();
       requestAnimationFrame(scrollToTop);
       setTimeout(scrollToTop, 60);
@@ -241,6 +244,7 @@
     // 「遷移とは無関係」と誤判定してしまうため。
     let vignetteFollowedNavigation = vignetteWasOpen;
     const checkVignette = () => {
+      rewardedScrollLock.sync();
       const open = window.location.hash.includes('google_vignette');
       if (open) {
         if (!vignetteWasOpen) {
@@ -271,6 +275,7 @@
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      rewardedScrollLock.stop();
       window.removeEventListener('resize', handleRailResize);
       window.removeEventListener('hashchange', checkVignette);
       window.removeEventListener('popstate', checkVignette);
