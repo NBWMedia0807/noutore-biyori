@@ -58,9 +58,35 @@
           container.style.height = '0';
           container.style.minHeight = '0';
           ins.style.height = '0';
+          if (ins.dataset.adStatus !== 'unfilled') watchSideRailLateFill(container, ins);
         }
       }
     }, 100);
+  }
+
+  // 4秒で畳んだサイドレールに、あとから広告が届いたら元に戻す（30秒まで見張る）
+  function watchSideRailLateFill(container, ins) {
+    if (typeof MutationObserver === 'undefined') return;
+    let timer = null;
+    const obs = new MutationObserver(() => {
+      if (ins.dataset.adStatus === 'unfilled' || !ins.isConnected) {
+        stop();
+        return;
+      }
+      if (ins.dataset.adStatus === 'filled' || ins.querySelector('iframe')) {
+        container.style.removeProperty('display');
+        container.style.removeProperty('height');
+        container.style.removeProperty('min-height');
+        ins.style.height = '600px';
+        stop();
+      }
+    });
+    function stop() {
+      obs.disconnect();
+      if (timer !== null) clearTimeout(timer);
+    }
+    obs.observe(ins, { attributes: true, attributeFilter: ['data-ad-status'], childList: true, subtree: true });
+    timer = setTimeout(stop, 30000);
   }
 
   let sideRailPath = '';

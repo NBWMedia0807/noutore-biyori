@@ -27,6 +27,11 @@
   /** @type {IntersectionObserver|null} */
   let intersectionObs = null;
   let adPushed = false;
+  /** 4秒で畳んだ枠に、あとから広告が入ったかを見張る */
+  /** @type {MutationObserver|null} */
+  let lateFillObs = null;
+  /** @type {ReturnType<typeof setTimeout>|null} */
+  let lateFillTimer = null;
 
   /** ポーリング開始済みのパス（同じパスでの二重 push 防止） */
   let pushedPath = '';
@@ -52,6 +57,7 @@
     pushedPath = '';
     intersectionObs?.disconnect();
     stopPolling();
+    stopLateFillWatch();
     if (containerRef) {
       containerRef.classList.remove('revealed', 'ad-collapsed');
       // unfilled / タイムアウトで畳んだ枠を、遷移先で再び計測できるように戻す
@@ -115,13 +121,14 @@
     pollTimer = setInterval(() => {
       attempts++;
       if (attempts > MAX_POLL_ATTEMPTS) {
-        const iframe = adRef?.querySelector('iframe');
-        const filled =
-          adRef?.dataset.adStatus === 'filled' ||
-          (iframe && (parseInt(iframe.getAttribute('height') ?? '0', 10) > 0 || iframe.offsetHeight > 0));
-        if (filled) reveal();
-        else collapse();
         stopPolling();
+        if (isFilled()) {
+          reveal();
+        } else {
+          // 空白を残さないよう一旦畳むが、遅れて広告が届いたら表示し直す
+          collapse();
+          watchLateFill();
+        }
         return;
       }
       syncHeight();
@@ -135,10 +142,63 @@
     }
   }
 
+  function isFilled() {
+    if (!adRef) return false;
+    if (adRef.dataset.adStatus === 'filled') return true;
+    if (adRef.dataset.adStatus === 'unfilled') return false;
+    const iframe = adRef.querySelector('iframe');
+    return Boolean(
+      iframe && (parseInt(iframe.getAttribute('height') ?? '0', 10) > 0 || iframe.offsetHeight > 0)
+    );
+  }
+
   function reveal() {
     if (containerRef) {
       containerRef.classList.remove('ad-collapsed');
+      // 畳んだときの display:none を外す（遅れて届いた広告を見せる）
+      containerRef.style.removeProperty('display');
       containerRef.classList.add('revealed');
+    }
+  }
+
+  // 遅れて届く広告を待つ上限。これを過ぎたら見張りをやめる。
+  const LATE_FILL_WATCH_MS = 30000;
+
+  function watchLateFill() {
+    stopLateFillWatch();
+    if (!adRef || destroyed || typeof MutationObserver === 'undefined') return;
+    const target = adRef;
+    const check = () => {
+      if (target !== adRef) {
+        stopLateFillWatch();
+        return;
+      }
+      if (target.dataset.adStatus === 'unfilled') {
+        stopLateFillWatch();
+        return;
+      }
+      if (isFilled()) {
+        reveal();
+        stopLateFillWatch();
+      }
+    };
+    lateFillObs = new MutationObserver(check);
+    lateFillObs.observe(target, {
+      attributes: true,
+      attributeFilter: ['data-ad-status'],
+      childList: true,
+      subtree: true
+    });
+    lateFillTimer = setTimeout(stopLateFillWatch, LATE_FILL_WATCH_MS);
+    check();
+  }
+
+  function stopLateFillWatch() {
+    lateFillObs?.disconnect();
+    lateFillObs = null;
+    if (lateFillTimer !== null) {
+      clearTimeout(lateFillTimer);
+      lateFillTimer = null;
     }
   }
 
@@ -182,6 +242,7 @@
     destroyed = true;
     navToken++;
     stopPolling();
+    stopLateFillWatch();
     intersectionObs?.disconnect();
   });
 </script>
