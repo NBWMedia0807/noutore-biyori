@@ -85,7 +85,7 @@
       obs.disconnect();
       if (timer !== null) clearTimeout(timer);
     }
-    obs.observe(ins, { attributes: true, attributeFilter: ['data-ad-status'], childList: true, subtree: true });
+    obs.observe(ins, { attributes: true, attributeFilter: ['data-ad-status', 'height'], childList: true, subtree: true });
     timer = setTimeout(stop, 30000);
   }
 

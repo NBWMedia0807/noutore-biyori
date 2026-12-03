@@ -185,7 +185,7 @@
     lateFillObs = new MutationObserver(check);
     lateFillObs.observe(target, {
       attributes: true,
-      attributeFilter: ['data-ad-status'],
+      attributeFilter: ['data-ad-status', 'height'],
       childList: true,
       subtree: true
     });
