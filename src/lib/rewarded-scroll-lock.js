@@ -191,6 +191,9 @@ export function startRewardedScrollLock(
 
   return {
     sync,
+    isLocked() {
+      return lock !== undefined;
+    },
     restoreToTop() {
       if (lock) lock.top = 0;
     },
