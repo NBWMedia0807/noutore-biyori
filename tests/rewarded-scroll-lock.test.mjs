@@ -24,6 +24,7 @@ function fixture() {
   let mutate;
   let runFrame;
   let expire;
+  let tick;
   const restored = [];
   const win = Object.assign(new EventTarget(), {
     document: doc,
@@ -38,6 +39,12 @@ function fixture() {
       expire = callback;
     },
     clearTimeout: () => { expire = undefined; },
+    setInterval: (callback, ms) => {
+      assert.equal(ms, 7);
+      tick = callback;
+      return 2;
+    },
+    clearInterval: () => { tick = undefined; },
     requestAnimationFrame: (callback) => {
       runFrame = callback;
       return 1;
@@ -55,7 +62,7 @@ function fixture() {
     assert.match(selector, /:not\(\[name="googlefcPresent"\]\)/);
     return overlay.name === 'googlefcPresent' ? [] : [overlay];
   };
-  const lock = startRewardedScrollLock(win, { timeoutMs: 5 });
+  const lock = startRewardedScrollLock(win, { timeoutMs: 5, recheckMs: 7 });
   return {
     body, root, win, doc, restored, lock,
     update(next) {
@@ -71,6 +78,9 @@ function fixture() {
       runFrame();
     },
     expire: () => expire(),
+    tick: () => tick?.(),
+    runFrame: () => runFrame?.(),
+    hasTick: () => tick !== undefined,
     isLocked: () => body.style.getPropertyValue('position') === 'fixed'
   };
 }
@@ -144,4 +154,39 @@ test('タブ非表示で解除し、復帰と vignette の TOP 指定を処理�
   f.win.location.hash = '';
   f.lock.sync();
   assert.deepEqual(f.restored, [480, 0]);
+});
+
+test('閉じるアニメーションのあと DOM が変わらなくても、確かめ直して解除する', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  const computed = { visibility: 'visible', position: 'fixed', opacity: '1' };
+  f.update({ computed });
+  assert.equal(f.isLocked(), true);
+  assert.equal(f.hasTick(), true);
+
+  // フェードアウトが終わって透明になっただけ（DOM の変化なし）
+  computed.opacity = '0.01';
+  f.tick();
+  assert.equal(f.isLocked(), false);
+  assert.deepEqual(f.restored, [480]);
+  assert.equal(f.hasTick(), false);
+});
+
+test('操作できない（pointer-events:none）全面要素ではロックしない', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.update({ computed: { visibility: 'visible', position: 'fixed', pointerEvents: 'none' } });
+  assert.equal(f.isLocked(), false);
+});
+
+test('閉じたあとの操作（ホイール等）でもすぐ確かめ直す', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  const computed = { visibility: 'visible', position: 'fixed' };
+  f.update({ computed });
+  assert.equal(f.isLocked(), true);
+  computed.visibility = 'hidden';
+  f.doc.dispatchEvent(new Event('wheel'));
+  f.runFrame();
+  assert.equal(f.isLocked(), false);
 });
