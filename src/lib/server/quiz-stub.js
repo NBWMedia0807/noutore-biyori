@@ -207,7 +207,12 @@ const STUB_QUIZZES = [
     title,
     category: { title: '計算クイズ', slug: 'math-quiz' },
     quizType: 'arithmetic',
-    problemText: id === 'order' ? '120 ÷ (9 − 3) × (7 − 2) − 8' : undefined,
+    problemText:
+      id === 'order'
+        ? '120 ÷ (9 − 3) × (7 − 2) − 8'
+        : id === 'brackets'
+          ? '18　1　□\n3　10　17\n□　19　2'
+          : undefined,
     problemDescription: '式の答えを求めてください。',
     answerImage: id === 'order' ? { asset: { url: '/stub-calculation-solution.svg' } } : null,
     answerExplanation: '計算の順番に注意して式を解きます。',

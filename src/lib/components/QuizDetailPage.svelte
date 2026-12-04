@@ -103,8 +103,8 @@
     return '';
   };
 
-  $: problemText = typeof doc?.problemText === 'string' ? doc.problemText.trim() : '';
 
+  let problemSentence;
   let bodyHtml;
   let bodyHtmlTop;
   let bodyHtmlBottom;
@@ -112,11 +112,23 @@
   let hints = [];
   let hintsId;
 
+  // 計算クイズ・虫食い算の式は、別の行ではなく問題文の最後の一文として出す。
+  // 1行で収まる式だけが対象。魔方陣のような複数行の盤面は文章に入らないので出さない（盤面は問題画像で見せる）。
+  const problemSentenceTemplates = {
+    'math-quiz': (formula) => `${formula} の答えは？`,
+    'mushikui-quiz': (formula) => `${formula} の□に入る数字は？`
+  };
+  $: problemSentence = (() => {
+    const formula = typeof doc?.problemText === 'string' ? doc.problemText.trim() : '';
+    if (!formula || /[\r\n]/.test(formula)) return '';
+    const template = problemSentenceTemplates[doc?.category?.slug];
+    return template ? template(formula) : '';
+  })();
+
   $: bodyHtml = (() => {
     const fromBody = toHtml(doc?.body);
-    if (fromBody.trim().length) return fromBody;
-    const fromProblem = toHtml(doc?.problemDescription);
-    return fromProblem;
+    const text = fromBody.trim().length ? fromBody : toHtml(doc?.problemDescription);
+    return problemSentence ? `${text}<p>${escapeHtml(problemSentence)}</p>` : text;
   })();
 
   // 50〜60%地点でbodyHtmlをパラグラフ分割してインラインCTA用に上下2分割
@@ -234,14 +246,11 @@
     <AdSense slot="4170928887" minHeight={250} showLabel />
   </div>
 
-  {#if problemText || bodyHtml}
+  {#if bodyHtml}
     <section class="body">
       <div class="section-header">
         <h2 class="article-section-heading">問題</h2>
       </div>
-      {#if problemText}
-        <p class="problem-text">{problemText}</p>
-      {/if}
       {#if bodyHtmlBottom && inlineCtaQuizzes.length > 0}
         <div class="section-body">{@html bodyHtmlTop}</div>
         <InlineCta quizzes={inlineCtaQuizzes} />
@@ -322,14 +331,6 @@
 </article>
 
 <style>
-  .problem-text {
-    font-size: clamp(1.25rem, 4vw, 1.75rem);
-    font-weight: 600;
-    text-align: center;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
   .quiz-detail {
     max-width: 762px;
     margin: 24px auto 48px;
