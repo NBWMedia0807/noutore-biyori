@@ -278,3 +278,14 @@ test('canonical ページでは問題テキストのHTML特殊文字をエスケ
   const html = await response.text();
   assert.match(html, /<p class="problem-text[^"]*">2 &lt; 3 &amp; 4 (?:>|&gt;) 1<\/p>/);
 });
+
+test('問題ページの「ヒントと答え合わせ」見出しは画面に出さず、読み上げ用にだけ残す', async () => {
+  const { response } = await fetchWithLog('/category/sample-category/sample-quiz-a');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const heading = html.match(/<h2\b[^>]*\bid="solve-heading"[^>]*>/);
+  assert.ok(heading, '見出し要素は残す');
+  assert.match(heading[0], /class="sr-only[^"]*"/);
+  assert.doesNotMatch(heading[0], /article-section-heading/);
+  assert.match(html, /aria-labelledby="solve-heading"/);
+});
