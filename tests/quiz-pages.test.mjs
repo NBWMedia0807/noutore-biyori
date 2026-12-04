@@ -187,8 +187,9 @@ test('quiz detail and answer pages retain navigation and ad slots without follow
       const ctaSpacer = html.indexOf('class="cta-ad-spacer');
       assert.ok(ctaSpacer > html.lastIndexOf(cta) && secondAd > ctaSpacer, path);
       if (path === questionPath) {
-        assert.doesNotMatch(html, /to-answer--mobile/, path);
-        assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1, path);
+        const mobileCta = html.indexOf('to-answer to-answer--mobile');
+        assert.ok(mobileCta > reservedAd && mobileCta < secondAd, path);
+        assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 2, path);
       }
       assert.ok(html.includes(cta), `${path} should include ${cta}`);
       assert.deepEqual(

@@ -246,6 +246,15 @@
     <AdSense slot="4170928887" minHeight={250} showLabel />
   </div>
 
+  <!-- スマホだけ、問題画像のすぐ下にも「正解ページへ進む」を出す（#627で消えた分を戻す） -->
+  <nav class="to-answer to-answer--mobile">
+    <a class="action-button primary" href={answerPath}>
+      正解ページへ進む
+      <span class="sr-only">次のページへ</span>
+      <span aria-hidden="true">→</span>
+    </a>
+  </nav>
+
   {#if bodyHtml}
     <section class="body">
       <div class="section-header">
@@ -468,6 +477,18 @@
   .hints-toggle .action-button,
   .to-answer .action-button {
     width: 100%;
+  }
+
+  .to-answer.to-answer--mobile {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .to-answer.to-answer--mobile {
+      display: flex;
+      /* ページの gap 20px と合わせて、広告との距離を48px確保 */
+      margin-top: 28px;
+    }
   }
 
 
