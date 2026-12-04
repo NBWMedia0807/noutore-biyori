@@ -12,6 +12,9 @@ const VIGNETTE_HASH = '#google_vignette';
 
 // 動画と閉じる操作の時間を確保しつつ、信号が残った場合も10分で背面を解放する。
 const MAX_LOCK_MS = 10 * 60 * 1000;
+// ロック中は、閉じるアニメーション（フェードやスライド）のあとに DOM の変化が
+// 起きなくても解除できるよう、この間隔で全画面広告が残っているかを確かめ直す。
+const RECHECK_MS = 500;
 const SCROLL_STYLES = {
   'overflow-x': 'hidden',
   'overflow-y': 'hidden',
@@ -44,7 +47,13 @@ function isFullscreenOverlay(win, element) {
   let fixed = false;
   for (let node = element; node; node = node.parentElement) {
     const style = win.getComputedStyle(node);
-    if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0') {
+    // 閉じたあとに透明・操作不可で残る要素は、画面をふさいでいないので数えない。
+    if (
+      style.display === 'none' ||
+      style.visibility !== 'visible' ||
+      Number(style.opacity ?? 1) < 0.05 ||
+      style.pointerEvents === 'none'
+    ) {
       return false;
     }
     // ロックで固定した body 自体を、広告の固定コンテナとして数えない。
@@ -54,11 +63,15 @@ function isFullscreenOverlay(win, element) {
   return fixed;
 }
 
-export function startRewardedScrollLock(win, { timeoutMs = MAX_LOCK_MS } = {}) {
+export function startRewardedScrollLock(
+  win,
+  { timeoutMs = MAX_LOCK_MS, recheckMs = RECHECK_MS } = {}
+) {
   const doc = win.document;
   const root = doc.documentElement;
   let lock;
   let timer;
+  let recheck;
   let frame;
   let suspended = false;
   let timedOut = new Set();
@@ -66,6 +79,8 @@ export function startRewardedScrollLock(win, { timeoutMs = MAX_LOCK_MS } = {}) {
   function unlock() {
     if (!lock) return;
     win.clearTimeout(timer);
+    if (recheck !== undefined) win.clearInterval?.(recheck);
+    recheck = undefined;
     const { restoreBody, restoreRoot, top } = lock;
     lock = undefined;
     restoreBody();
@@ -108,15 +123,24 @@ export function startRewardedScrollLock(win, { timeoutMs = MAX_LOCK_MS } = {}) {
       timedOut = new Set(activeOverlays());
       unlock();
     }, timeoutMs);
+    recheck = win.setInterval?.(sync, recheckMs);
   }
 
-  const observer = new win.MutationObserver(() => {
+  // 閉じるアニメーションの終わりや、ユーザーの操作でもすぐ確かめ直す。
+  const onSettled = () => {
+    if (lock) schedule();
+  };
+
+  function schedule() {
     if (frame !== undefined) return;
     frame = win.requestAnimationFrame(() => {
       frame = undefined;
       sync();
     });
-  });
+  }
+
+  const observer = new win.MutationObserver(schedule);
+  const SETTLE_EVENTS = ['transitionend', 'animationend', 'wheel', 'touchstart', 'keydown', 'pointerdown'];
   const onPageHide = () => {
     suspended = true;
     unlock();
@@ -140,6 +164,9 @@ export function startRewardedScrollLock(win, { timeoutMs = MAX_LOCK_MS } = {}) {
   win.addEventListener('pagehide', onPageHide);
   win.addEventListener('pageshow', onPageShow);
   doc.addEventListener('visibilitychange', onVisibilityChange);
+  for (const type of SETTLE_EVENTS) {
+    doc.addEventListener(type, onSettled, { capture: true, passive: true });
+  }
   sync();
 
   return {
@@ -154,6 +181,9 @@ export function startRewardedScrollLock(win, { timeoutMs = MAX_LOCK_MS } = {}) {
       win.removeEventListener('pagehide', onPageHide);
       win.removeEventListener('pageshow', onPageShow);
       doc.removeEventListener('visibilitychange', onVisibilityChange);
+      for (const type of SETTLE_EVENTS) {
+        doc.removeEventListener(type, onSettled, { capture: true });
+      }
       unlock();
     }
   };
