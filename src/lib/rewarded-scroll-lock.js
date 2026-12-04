@@ -93,11 +93,17 @@ export function startRewardedScrollLock(
     win.clearTimeout(timer);
     if (recheck !== undefined) win.clearInterval?.(recheck);
     recheck = undefined;
-    const { restoreBody, restoreRoot, top } = lock;
+    const { restoreBody, restoreRoot, top, path } = lock;
     lock = undefined;
     restoreBody();
     restoreRoot();
-    win.scrollTo({ top, left: 0, behavior: 'instant' });
+    // 広告の表示中に別のページへ移っていたら（リンクを押して出た全画面広告を
+    // 閉じた場合など）、前のページの位置ではなく、移った先のページの一番上を出す。
+    win.scrollTo({ top: currentPath() === path ? top : 0, left: 0, behavior: 'instant' });
+  }
+
+  function currentPath() {
+    return `${win.location.pathname ?? ''}${win.location.search ?? ''}`;
   }
 
   function activeOverlays() {
@@ -130,7 +136,7 @@ export function startRewardedScrollLock(
       right: '0px',
       width: '100%'
     });
-    lock = { top, restoreRoot, restoreBody };
+    lock = { top, path: currentPath(), restoreRoot, restoreBody };
     timer = win.setTimeout(() => {
       timedOut = new Set(activeOverlays());
       unlock();

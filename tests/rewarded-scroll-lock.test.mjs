@@ -28,7 +28,7 @@ function fixture() {
   const restored = [];
   const win = Object.assign(new EventTarget(), {
     document: doc,
-    location: { hash: '' },
+    location: { hash: '', pathname: '/quiz/a', search: '' },
     innerWidth: 400,
     innerHeight: 800,
     scrollY: 480,
@@ -240,4 +240,32 @@ test('広告が閉じるときロック値を !important なしで書き戻し�
   assert.equal(f.isLocked(), false);
   assert.equal(f.body.style.getPropertyValue('overflow-y'), '');
   assert.equal(f.root.style.getPropertyValue('overflow-y'), '');
+});
+
+test('広告の表示中に別のページへ移っていたら、閉じたあとは移った先の一番上を出す', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.update({});
+  assert.equal(f.isLocked(), true);
+
+  // 全画面広告の裏で正解ページへ移った
+  f.win.location.pathname = '/quiz/a/answer';
+  f.update(null);
+  assert.equal(f.isLocked(), false);
+  assert.deepEqual(f.restored, [0]);
+});
+
+test('同じページで閉じたときは、読んでいた位置に戻す（クエリが同じなら）', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.win.location.search = '?page=2';
+  f.update({});
+  f.update(null);
+  assert.deepEqual(f.restored, [480]);
+
+  // ?page=2 → ?page=3 は別のページとして一番上へ
+  f.update({});
+  f.win.location.search = '?page=3';
+  f.update(null);
+  assert.deepEqual(f.restored, [480, 0]);
 });
