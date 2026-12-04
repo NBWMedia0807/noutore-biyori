@@ -29,12 +29,24 @@ function applyStyles(style, properties) {
   for (const [name, value] of original) style.setProperty(name, value, 'important');
   return () => {
     for (const [name, value, previous, priority] of original) {
-      if (style.getPropertyValue(name) === value && style.getPropertyPriority(name) === 'important') {
+      // 広告側が表示中に同じプロパティを触り、閉じるときに「自分が見た値」
+      // （＝こちらのロック値）を !important なしで書き戻すことがある。
+      // 優先度だけ違っても値がロック値のままなら、こちらが元に戻す。
+      if (style.getPropertyValue(name) === value) {
         if (previous) style.setProperty(name, previous, priority);
         else style.removeProperty(name);
       }
     }
   };
+}
+
+// #google_vignette は広告を閉じたあとも URL に残ることがある。ハッシュだけで
+// 「表示中」とみなすと、閉じた後も背面が止まったままになるため、画面の中央に
+// 広告（iframe か ins.adsbygoogle）が実際に全面表示されているときだけ数える。
+function vignetteCoversCenter(win) {
+  const hit = win.document.elementFromPoint?.(win.innerWidth / 2, win.innerHeight / 2);
+  if (!hit || !(hit.tagName === 'IFRAME' || hit.closest?.('ins.adsbygoogle, iframe'))) return false;
+  return isFullscreenOverlay(win, hit);
 }
 
 function isFullscreenOverlay(win, element) {
@@ -92,7 +104,7 @@ export function startRewardedScrollLock(
     const active = [...doc.querySelectorAll(OVERLAY_SELECTOR)].filter((element) =>
       isFullscreenOverlay(win, element)
     );
-    if (win.location.hash === VIGNETTE_HASH) active.push(VIGNETTE_HASH);
+    if (win.location.hash === VIGNETTE_HASH && vignetteCoversCenter(win)) active.push(VIGNETTE_HASH);
     return active;
   }
 
@@ -161,6 +173,8 @@ export function startRewardedScrollLock(
     attributeFilter: ['style', 'class', 'hidden', 'id', 'src', 'name']
   });
   win.addEventListener('resize', sync);
+  win.addEventListener('hashchange', sync);
+  win.addEventListener('popstate', sync);
   win.addEventListener('pagehide', onPageHide);
   win.addEventListener('pageshow', onPageShow);
   doc.addEventListener('visibilitychange', onVisibilityChange);
@@ -178,6 +192,8 @@ export function startRewardedScrollLock(
       observer.disconnect();
       if (frame !== undefined) win.cancelAnimationFrame(frame);
       win.removeEventListener('resize', sync);
+      win.removeEventListener('hashchange', sync);
+      win.removeEventListener('popstate', sync);
       win.removeEventListener('pagehide', onPageHide);
       win.removeEventListener('pageshow', onPageShow);
       doc.removeEventListener('visibilitychange', onVisibilityChange);

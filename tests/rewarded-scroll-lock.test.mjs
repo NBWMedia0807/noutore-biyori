@@ -56,6 +56,17 @@ function fixture() {
       disconnect() { mutate = undefined; }
     }
   });
+  // 画面中央にある要素（vignette 表示中は広告の iframe）
+  let centerHit = null;
+  const vignetteFrame = {
+    tagName: 'IFRAME',
+    isConnected: true,
+    closest: (selector) => (selector.includes('#site-menu') ? null : vignetteFrame),
+    parentElement: body,
+    computed: { visibility: 'visible', position: 'fixed' },
+    getBoundingClientRect: () => ({ left: 0, right: 400, top: 0, bottom: 800 })
+  };
+  doc.elementFromPoint = () => centerHit;
   doc.querySelectorAll = (selector) => {
     if (!overlay) return [];
     assert.match(selector, /#goog-content-pause-scrim/);
@@ -77,6 +88,7 @@ function fixture() {
       mutate();
       runFrame();
     },
+    showVignette(shown) { centerHit = shown ? vignetteFrame : { tagName: 'P', closest: () => null }; },
     expire: () => expire(),
     tick: () => tick?.(),
     runFrame: () => runFrame?.(),
@@ -142,6 +154,7 @@ test('タブ非表示で解除し、復帰と vignette の TOP 指定を処理�
   const f = fixture();
   t.after(f.lock.stop);
   f.win.location.hash = '#google_vignette';
+  f.showVignette(true);
   f.lock.sync();
   assert.equal(f.isLocked(), true);
   f.doc.visibilityState = 'hidden';
@@ -189,4 +202,42 @@ test('閉じたあとの操作（ホイール等）でもすぐ確かめ直す',
   f.doc.dispatchEvent(new Event('wheel'));
   f.runFrame();
   assert.equal(f.isLocked(), false);
+});
+
+test('閉じたあと #google_vignette が URL に残っても、広告が画面にいなければ解除する', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.win.location.hash = '#google_vignette';
+  f.showVignette(true);
+  f.lock.sync();
+  assert.equal(f.isLocked(), true);
+
+  // 閉じた: ハッシュは残ったまま、画面中央は本文に戻った
+  f.showVignette(false);
+  f.tick();
+  assert.equal(f.isLocked(), false);
+  assert.deepEqual(f.restored, [480]);
+
+  // ハッシュだけでは、もう一度ロックしない
+  f.lock.sync();
+  assert.equal(f.isLocked(), false);
+});
+
+test('広告が閉じるときロック値を !important なしで書き戻しても、元に戻す', (t) => {
+  const f = fixture();
+  t.after(f.lock.stop);
+  f.win.location.hash = '#google_vignette';
+  f.showVignette(true);
+  f.lock.sync();
+  assert.equal(f.isLocked(), true);
+
+  // 広告側が表示前に「見た値」（ロック値）を優先度なしで戻した
+  f.body.style.setProperty('overflow-y', 'hidden', '');
+  f.body.style.setProperty('position', 'fixed', '');
+  f.win.location.hash = '';
+  f.showVignette(false);
+  f.win.dispatchEvent(new Event('hashchange'));
+  assert.equal(f.isLocked(), false);
+  assert.equal(f.body.style.getPropertyValue('overflow-y'), '');
+  assert.equal(f.root.style.getPropertyValue('overflow-y'), '');
 });
