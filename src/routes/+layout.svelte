@@ -11,7 +11,6 @@
   import { isWorkersDevHost } from '$lib/staging-host.js';
   import { createAdCloseTracker } from '$lib/ad-close-scroll-top.js';
   import { startRewardedScrollLock } from '$lib/rewarded-scroll-lock.js';
-  import { createScrollTopGuard } from '$lib/scroll-top-guard.js';
   import { SIDE_RAIL_SLOT } from '$lib/config/ads.js';
   import { env } from '$env/dynamic/public';
   const PUBLIC_PUBLISHER_CENTER_VERIFICATION = env.PUBLIC_PUBLISHER_CENTER_VERIFICATION ?? '';
@@ -149,20 +148,10 @@
   /** @type {ReturnType<typeof createAdCloseTracker> | null} */
   let adCloseTracker = null;
   let forceScrollTop = () => {};
-  // リンクで移った直後の数秒、広告側の「前の位置へ戻すスクロール」を打ち消す（onMount で用意する）
-  /** @type {ReturnType<typeof createScrollTopGuard> | null} */
-  let scrollTopGuard = null;
-  // #google_vignette は広告の印で、ページ内の見出しへのリンクではない
-  const anchorHash = (url) => {
-    const hash = url?.hash ?? '';
-    return hash && !hash.includes('google_vignette') ? hash : '';
-  };
   const pageKey = (url) => (url ? `${url.pathname}${url.search}` : null);
 
   beforeNavigate((navigation) => {
     navigatingPending = isForwardNavigation(navigation);
-    // 次の移動が始まったら見張りをやめる（「戻る」で読んでいた位置に戻すのを邪魔しない）
-    scrollTopGuard?.stop();
   });
 
   afterNavigate((navigation) => {
@@ -179,7 +168,6 @@
     const pageChanged = fromKey !== null && fromKey !== pageKey(to?.url);
     if (pageChanged && adCloseTracker?.isShowingOrRecent()) {
       forceScrollTop();
-      scrollTopGuard?.arm();
     }
 
     // 戻る/進むはスクロール位置を復元させる（TOPへ戻さない）
@@ -192,13 +180,10 @@
     }
 
     // 通常の遷移はTOPから読み始める（ページ内アンカー遷移は除く）
-    if (!anchorHash(to?.url)) {
+    if (!to?.url?.hash) {
       requestAnimationFrame(() => {
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       });
-      // 全画面広告を閉じて移った場合、約1秒後に広告側が前のページの位置へ
-      // スクロールし直す。ユーザーが触るまでの数秒だけ、それを打ち消してTOPに保つ。
-      if (pageChanged) scrollTopGuard?.arm();
     }
   });
 
@@ -258,7 +243,6 @@
     const scrollToTop = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     scrollToTop();
     const rewardedScrollLock = startRewardedScrollLock(window);
-    scrollTopGuard = createScrollTopGuard(window);
 
     // 全画面広告（vignette/インタースティシャル/オファーウォール）は閉じる際に
     // スクロールロックを解除して「広告表示前の位置」へ復元するため、TOPに戻らない。
@@ -330,8 +314,6 @@
 
     return () => {
       adCloseTracker = null;
-      scrollTopGuard?.stop();
-      scrollTopGuard = null;
       forceScrollTop = () => {};
       rewardedScrollLock.stop();
       window.removeEventListener('resize', handleRailResize);
