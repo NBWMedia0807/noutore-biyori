@@ -103,7 +103,6 @@
     return '';
   };
 
-  $: problemText = typeof doc?.problemText === 'string' ? doc.problemText.trim() : '';
 
   let bodyHtml;
   let bodyHtmlTop;
@@ -234,14 +233,11 @@
     <AdSense slot="4170928887" minHeight={250} showLabel />
   </div>
 
-  {#if problemText || bodyHtml}
+  {#if bodyHtml}
     <section class="body">
       <div class="section-header">
         <h2 class="article-section-heading">問題</h2>
       </div>
-      {#if problemText}
-        <p class="problem-text">{problemText}</p>
-      {/if}
       {#if bodyHtmlBottom && inlineCtaQuizzes.length > 0}
         <div class="section-body">{@html bodyHtmlTop}</div>
         <InlineCta quizzes={inlineCtaQuizzes} />
@@ -322,14 +318,6 @@
 </article>
 
 <style>
-  .problem-text {
-    font-size: clamp(1.25rem, 4vw, 1.75rem);
-    font-weight: 600;
-    text-align: center;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
   .quiz-detail {
     max-width: 762px;
     margin: 24px auto 48px;

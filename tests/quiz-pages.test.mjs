@@ -253,14 +253,13 @@ test('math-quiz の正解ページにほかの計算クイズへのリンクが�
   assert.match(relatedSection, /href="\/quiz\/arithmetic-quiz\/stub-brackets"/);
 });
 
-test('問題セクションに式を表示し、解答データはHTMLに含めない', async () => {
+test('計算式は問題文の別の行に出さず、問題文の文章だけを表示する。解答データはHTMLに含めない', async () => {
   const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-order');
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(
-    html.replace(/<!--[^>]*-->/g, ''),
-    /<h2[^>]*>問題<\/h2>\s*<\/div>\s*<p class="problem-text[^"]*">120 ÷ \(9 − 3\) × \(7 − 2\) − 8<\/p>[\s\S]*?式の答えを求めてください。/
-  );
+  const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.doesNotMatch(visible, /class="problem-text/);
+  assert.match(visible, /<h2[^>]*>問題<\/h2>[\s\S]*?式の答えを求めてください。/);
   assert.doesNotMatch(html, /計算の順番に注意して式を解きます。|stub-calculation-solution\.svg/);
 });
 
@@ -272,11 +271,12 @@ test('既存相当の記事では canonical ページに従来の問題文を表
   assert.doesNotMatch(html, /<p class="problem-text|図形の位置を数字に置き換えると答えが導けます。/);
 });
 
-test('canonical ページでは問題テキストのHTML特殊文字をエスケープする', async () => {
+test('canonical ページでも問題テキストを別の行に出さない', async () => {
   const { response } = await fetchWithLog('/category/matchstick/sample-quiz-b');
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<p class="problem-text[^"]*">2 &lt; 3 &amp; 4 (?:>|&gt;) 1<\/p>/);
+  assert.doesNotMatch(html.replace(/<script[\s\S]*?<\/script>/g, ''), /class="problem-text/);
+  assert.match(html, /マッチ棒を一本だけ動かして正しい式にしてください。/);
 });
 
 test('問題ページの「ヒントと答え合わせ」見出しは画面に出さず、読み上げ用にだけ残す', async () => {
@@ -288,4 +288,14 @@ test('問題ページの「ヒントと答え合わせ」見出しは画面に�
   assert.match(heading[0], /class="sr-only[^"]*"/);
   assert.doesNotMatch(heading[0], /article-section-heading/);
   assert.match(html, /aria-labelledby="solve-heading"/);
+});
+
+test('魔方陣のような複数行の盤面も問題文に出さない', async () => {
+  const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-brackets');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.doesNotMatch(visible, /class="problem-text/);
+  assert.doesNotMatch(visible, /18　1　□/);
+  assert.match(visible, /式の答えを求めてください。/);
 });
