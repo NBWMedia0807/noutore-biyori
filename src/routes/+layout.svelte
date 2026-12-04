@@ -9,6 +9,7 @@
   import SEO from '$lib/components/SEO.svelte';
   import { shouldNoindexForQuery } from '$lib/utils/trackingParams.js';
   import { isWorkersDevHost } from '$lib/staging-host.js';
+  import { createAdCloseTracker } from '$lib/ad-close-scroll-top.js';
   import { startRewardedScrollLock } from '$lib/rewarded-scroll-lock.js';
   import { SIDE_RAIL_SLOT } from '$lib/config/ads.js';
   import { env } from '$env/dynamic/public';
@@ -143,6 +144,12 @@
   //   2本目以降のクリック＝広告インプレッションの源泉を自ら潰していた）
   const isForwardNavigation = (navigation) => navigation?.type !== 'popstate';
 
+  // 全画面広告の開閉の見張りと、広告を閉じたあとにTOPへ戻す処理（onMount で用意する）
+  /** @type {ReturnType<typeof createAdCloseTracker> | null} */
+  let adCloseTracker = null;
+  let forceScrollTop = () => {};
+  const pageKey = (url) => (url ? `${url.pathname}${url.search}` : null);
+
   beforeNavigate((navigation) => {
     navigatingPending = isForwardNavigation(navigation);
   });
@@ -153,6 +160,15 @@
     const to = navigation?.to;
     // ページ遷移ごとにサイドレール広告を再描画（同一パスでは再実行しない）
     refreshSideRails(to?.url?.pathname ?? window.location.pathname);
+
+    // 全画面広告の表示中や閉じた直後にページが変わったら、遷移の種類に関係なくTOPから出す。
+    // 広告が履歴を操作して閉じると、ルーターがこの移動を「戻る」（popstate）と同じに扱い、
+    // 前のページで読んでいた位置を新しいページに当ててしまうため。
+    const fromKey = pageKey(navigation?.from?.url);
+    const pageChanged = fromKey !== null && fromKey !== pageKey(to?.url);
+    if (pageChanged && adCloseTracker?.isShowingOrRecent()) {
+      forceScrollTop();
+    }
 
     // 戻る/進むはスクロール位置を復元させる（TOPへ戻さない）
     if (!isForwardNavigation(navigation)) return;
@@ -231,7 +247,7 @@
     // 全画面広告（vignette/インタースティシャル/オファーウォール）は閉じる際に
     // スクロールロックを解除して「広告表示前の位置」へ復元するため、TOPに戻らない。
     // 復元処理に勝てるよう、複数回に分けてTOPへ戻す。
-    const forceScrollTop = () => {
+    forceScrollTop = () => {
       rewardedScrollLock.restoreToTop();
       scrollToTop();
       requestAnimationFrame(scrollToTop);
@@ -263,27 +279,23 @@
 
     // AdSenseのインタースティシャル(vignette)は表示時にURLへ #google_vignette を付与する。
     // ただし pushState による付与は hashchange/popstate を発火しないため、イベント監視に
-    // 加えてポーリングでも状態を確認し、「開いていた→閉じた」遷移でTOPへ戻す。
-    let vignetteWasOpen = window.location.hash.includes('google_vignette');
-    // 「遷移を挟んで出た広告か」は開いた瞬間に判定して覚えておく。
-    // 閉じた時点で判定すると、広告を長く開いたままにされただけで
-    // 「遷移とは無関係」と誤判定してしまうため。
-    let vignetteFollowedNavigation = vignetteWasOpen;
+    // 加えてポーリングでも状態を確認し、「開いていた→閉じた」でTOPへ戻す。
+    // 閉じたかどうかは、ハッシュの消滅ではなく背面スクロールのロック解除で見る
+    // （#google_vignette は閉じたあとも URL に残ることがあるため）。
+    // 「遷移を挟んで出た広告か」は開いた瞬間に判定して覚えておく
+    // （閉じた時点で判定すると、広告を長く開いたままにされただけで誤判定するため）。
+    adCloseTracker = createAdCloseTracker({
+      now: () => Date.now(),
+      isLocked: () => rewardedScrollLock.isLocked(),
+      hasVignetteHash: () => window.location.hash.includes('google_vignette'),
+      isNavigationRelated,
+      onClosedAfterNavigation: () => forceScrollTop(),
+      // 読み込んだ時点で #google_vignette が付いていたら、移動を挟んで出た広告とみなす
+      followedOnStart: window.location.hash.includes('google_vignette')
+    });
     const checkVignette = () => {
       rewardedScrollLock.sync();
-      const open = window.location.hash.includes('google_vignette');
-      if (open) {
-        if (!vignetteWasOpen) {
-          vignetteFollowedNavigation = isNavigationRelated();
-        }
-        vignetteWasOpen = true;
-      } else if (vignetteWasOpen) {
-        vignetteWasOpen = false;
-        // 遷移を挟まずに出た広告（記事末尾までのスクロール・30秒無操作など）は、
-        // 閉じたあとも読んでいた位置のままにする。
-        if (vignetteFollowedNavigation) forceScrollTop();
-        vignetteFollowedNavigation = false;
-      }
+      adCloseTracker?.check();
     };
     window.addEventListener('hashchange', checkVignette);
     window.addEventListener('popstate', checkVignette);
@@ -301,6 +313,8 @@
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      adCloseTracker = null;
+      forceScrollTop = () => {};
       rewardedScrollLock.stop();
       window.removeEventListener('resize', handleRailResize);
       window.removeEventListener('hashchange', checkVignette);
