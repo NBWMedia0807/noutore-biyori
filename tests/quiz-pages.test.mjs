@@ -224,6 +224,25 @@ test(
   }
 );
 
+test(
+  '締めの一言は単独のブロックにせず、解説の最後の段落に入れる',
+  {
+    skip: !KNOWN_SLUGS.includes('sample-quiz-a'),
+  },
+  async () => {
+    const { response } = await fetchWithLog('/quiz/sample-quiz-a/answer');
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const explanation = html.match(/<section[^>]*class="answer-explanation[^"]*"[^>]*>[\s\S]*?<\/section>/)?.[0];
+    assert.ok(explanation);
+    const paragraphs = [...explanation.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => m[1]);
+    assert.equal(paragraphs.at(-1), '明日も新しい問題を公開予定です。ぜひ挑戦してください！');
+    const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
+    assert.equal(visible.split('明日も新しい問題を公開予定です。').length - 1, 1);
+    assert.doesNotMatch(html, /class="closing/);
+  }
+);
+
 test('math-quiz の正解ページにほかの計算クイズへのリンクが出る', async () => {
   const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-order/answer');
   assert.equal(response.status, 200);

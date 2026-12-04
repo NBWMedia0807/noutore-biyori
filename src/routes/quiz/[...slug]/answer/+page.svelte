@@ -25,9 +25,6 @@
   const answerImageDimensions =
     quiz?.answerImage?.asset?.metadata?.dimensions ?? { width: 960, height: 540 };
 
-  const closingDefault =
-    'このシリーズは毎日更新。明日も新作を公開します。ブックマークしてまた挑戦してください！';
-
   const escapeHtml = (value) =>
     value
       .replace(/&/g, '&amp;')
@@ -79,11 +76,16 @@
     return '';
   };
 
-  const answerHtml = toHtml(quiz?.answerExplanation);
-  const closingText = (() => {
-    const text = toPlainText(quiz?.closingMessage);
-    return text.trim().length ? text.trim() : closingDefault;
-  })();
+  // 締めの一言（closingMessage）は単独のブロックにせず、解説の最後の段落として続ける。
+  // 解説にすでに同じ文が入っている記事では二重にしない。解説がない記事では出さない。
+  const explanationHtml = toHtml(quiz?.answerExplanation);
+  const closingHtml = toHtml(quiz?.closingMessage);
+  const closingPlain = toPlainText(quiz?.closingMessage).trim();
+  const explanationPlain = toPlainText(quiz?.answerExplanation);
+  const answerHtml =
+    explanationHtml && closingHtml && !explanationPlain.includes(closingPlain)
+      ? explanationHtml + closingHtml
+      : explanationHtml;
   // 問題ページへは canonical（/category/[cat]/[slug]）で直接戻り、308リダイレクトを回避する
   const questionPath = quizHref(quiz);
 </script>
@@ -160,11 +162,7 @@
     <AdSense slot="3921249196" showLabel />
   </div>
 
-  <section class="closing">
-    <p>{closingText || closingDefault}</p>
-  </section>
-
-  <!-- 正解ページ: 締めの後の広告（ボタン・次問リンクから離す） -->
+  <!-- 正解ページ: 次問リンク・ボタンから離した広告 -->
   <div class="ad-buffer">
     <AdSense slot="5428887502" />
   </div>
@@ -320,13 +318,6 @@
 
   .back-nav .action-button {
     width: 100%;
-  }
-
-  .closing {
-    border-block: 1px solid #dce0e5;
-    padding-block: 16px;
-    line-height: 1.8;
-    white-space: pre-line;
   }
 
   /* ── さらにもう一問 ─────────────────── */
