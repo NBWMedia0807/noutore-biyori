@@ -253,13 +253,13 @@ test('math-quiz の正解ページにほかの計算クイズへのリンクが�
   assert.match(relatedSection, /href="\/quiz\/arithmetic-quiz\/stub-brackets"/);
 });
 
-test('計算式は問題文の別の行に出さず、問題文の文章だけを表示する。解答データはHTMLに含めない', async () => {
+test('計算クイズの式は別の行ではなく、問題文の最後の一文として出す。解答データはHTMLに含めない', async () => {
   const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-order');
   assert.equal(response.status, 200);
   const html = await response.text();
   const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
   assert.doesNotMatch(visible, /class="problem-text/);
-  assert.match(visible, /<h2[^>]*>問題<\/h2>[\s\S]*?式の答えを求めてください。/);
+  assert.match(visible, /式の答えを求めてください。[\s\S]*?<p>120 ÷ \(9 − 3\) × \(7 − 2\) − 8 の答えは？<\/p>/);
   assert.doesNotMatch(html, /計算の順番に注意して式を解きます。|stub-calculation-solution\.svg/);
 });
 
@@ -277,6 +277,8 @@ test('canonical ページでも問題テキストを別の行に出さない', a
   const html = await response.text();
   assert.doesNotMatch(html.replace(/<script[\s\S]*?<\/script>/g, ''), /class="problem-text/);
   assert.match(html, /マッチ棒を一本だけ動かして正しい式にしてください。/);
+  // 計算・虫食い算以外のカテゴリでは、式を文章に足さない
+  assert.doesNotMatch(html, /2 &lt; 3 &amp; 4/);
 });
 
 test('問題ページの「ヒントと答え合わせ」見出しは画面に出さず、読み上げ用にだけ残す', async () => {
