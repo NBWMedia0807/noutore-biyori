@@ -253,7 +253,8 @@
   {/if}
 
   <section class="solve" aria-labelledby="solve-heading">
-    <h2 class="article-section-heading" id="solve-heading">
+    <!-- 見出しは画面には出さない（ボタンだけで意味が通じるため）。読み上げ用にだけ残す -->
+    <h2 class="sr-only" id="solve-heading">
       {hints.length ? 'ヒントと答え合わせ' : '答え合わせ'}
     </h2>
     {#if hints.length}
