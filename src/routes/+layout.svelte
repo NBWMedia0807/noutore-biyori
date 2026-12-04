@@ -479,7 +479,7 @@
 
 <footer google-side-rail-overlap="false" data-review-mode={reviewMode}>
   <div class="footer-content">
-    <p class="footer-copy">&copy; 2025年9月 脳トレ日和</p>
+    <p class="footer-copy">&copy; 2025 脳トレ日和</p>
     <p class="footer-tagline">毎日の脳トレで健康な生活を</p>
     <nav class="footer-links" aria-label="運営情報">
       {#each informationLinks as { href, label } (href)}
