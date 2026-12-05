@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SCROLL_TOP_GUARD_MS, createScrollTopGuard } from '../src/lib/scroll-top-guard.js';
+import { SCROLL_JUMP_PX, SCROLL_TOP_GUARD_MS, createScrollTopGuard } from '../src/lib/scroll-top-guard.js';
 
 // ブラウザの window を最小限まねる。scrollTo / scroll はプロトタイプ側に置き、
 // 見張りが外れたときに元のメソッドへ戻ることも確かめられるようにする。
@@ -86,7 +86,7 @@ test('a scroll that bypasses window.scrollTo is pulled back to the top', () => {
 });
 
 test('the user touching or scrolling ends the guard right away', () => {
-  for (const input of ['touchstart', 'wheel', 'pointerdown', 'mousedown', 'keydown']) {
+  for (const input of ['touchstart', 'touchmove', 'wheel', 'pointerdown', 'mousedown', 'keydown']) {
     const { win, guard } = setup();
     guard.arm();
     win.document.dispatch(input);
@@ -142,4 +142,29 @@ test('arming again extends the guard without stacking listeners', () => {
   assert.equal(win.scrollY, 0);
   guard.stop();
   assert.equal(Object.hasOwn(win, 'scrollTo'), false);
+});
+
+test('a finger scroll that starts over an ad (no touch event reaches the page) is not pulled back', () => {
+  const { win, guard } = setup();
+  guard.arm(); // カテゴリの2ページ目へ移った直後
+  win.advance(300);
+  // 広告の上から指で下へ。touchstart は親ページに届かず、scroll だけが少しずつ来る
+  for (const y of [40, 110, 210, 340, 500]) {
+    win.scrollY = y;
+    win.dispatch('scroll');
+    assert.equal(win.scrollY, y);
+  }
+  assert.equal(guard.isActive(), false);
+  win.scrollTo(0, 900); // 見張りが外れたあとは何も邪魔しない
+  assert.equal(win.scrollY, 900);
+});
+
+test('a jump of a whole screen or more in one scroll event is still undone', () => {
+  const { win, guard } = setup();
+  guard.arm();
+  win.advance(1000);
+  win.scrollY = SCROLL_JUMP_PX + 10;
+  win.dispatch('scroll');
+  assert.equal(win.scrollY, 0);
+  assert.equal(guard.isActive(), true);
 });

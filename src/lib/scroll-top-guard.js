@@ -11,10 +11,18 @@
 // 全画面広告そのものは止めない（data-google-vignette="false" で止めると稼ぎ頭の枠を失う）。
 // 代わりに、移動の直後だけ「ユーザーが操作していないのに下へ飛ぶスクロール」を打ち消す。
 // ユーザーが触れたり、ホイールやキーを使ったら、すぐに見張りをやめる。
+//
+// 広告（iframe）の上から指でスクロールすると、touchstart などが親ページに届かない。
+// そのため scroll イベントで見えた動きは、一度に大きく飛んだとき（広告側の位置戻し）だけ
+// 打ち消し、少しずつ動くスクロールはユーザーの操作とみなして見張りをやめる
+// （以前はこれも引き戻していたため、スマホでスクロールが「ガガガ」と引っかかった。NOBU 12/5）。
 
 export const SCROLL_TOP_GUARD_MS = 3000;
 
-const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'mousedown', 'keydown'];
+// 1回の scroll イベントでこれ以上一気に下へ飛んだら、広告側の位置戻しとみなす
+export const SCROLL_JUMP_PX = 600;
+
+const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'mousedown', 'keydown'];
 
 function verticalTarget(args) {
   const [first, second] = args;
@@ -32,6 +40,7 @@ export function createScrollTopGuard(
   let until = 0;
   let active = false;
   let timer;
+  let lastY = 0;
   const patched = new Map();
 
   const originalOf = (name) => patched.get(name)?.original ?? win[name];
@@ -48,7 +57,19 @@ export function createScrollTopGuard(
       stop();
       return;
     }
-    if ((win.scrollY ?? 0) > 0) toTop();
+    const y = win.scrollY ?? 0;
+    if (y <= 0) {
+      lastY = 0;
+      return;
+    }
+    if (y - lastY >= SCROLL_JUMP_PX) {
+      // 一気に飛んだ＝広告側の位置戻し。TOPへ戻す
+      toTop();
+      lastY = 0;
+      return;
+    }
+    // 少しずつの動き＝ユーザーのスクロール（広告の上からでイベントが届かなかった場合）
+    stop();
   }
 
   function onUserInput() {
@@ -102,6 +123,7 @@ export function createScrollTopGuard(
     timer = win.setTimeout(stop, durationMs + 50);
     if (active) return;
     active = true;
+    lastY = win.scrollY ?? 0;
     win.addEventListener('scroll', onScroll, { passive: true });
     for (const type of USER_INPUT_EVENTS) {
       doc.addEventListener(type, onUserInput, { capture: true, passive: true });
