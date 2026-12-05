@@ -104,6 +104,7 @@
 
 
   let problemSentence;
+  let categoryIntro;
   let bodyHtml;
   let bodyHtmlTop;
   let bodyHtmlBottom;
@@ -124,10 +125,53 @@
     return template ? template(formula) : '';
   })();
 
+  // 問題文の頭に入れる、カテゴリの説明の一文（答えのヒントは入れない）。NOBU 12/5
+  const categoryIntros = {
+    'matchstick-quiz':
+      'マッチ棒クイズは、マッチ棒で並べた式の棒を動かして、正しい式に直す問題です。棒を増やしたり減らしたりはせず、外した棒を別の場所に置き直します。',
+    'difficult-kanji':
+      '難読漢字クイズでは、ふだんの読み方では読みにくい言葉や地名を出題しています。読み方を思い浮かべてから、正解ページで確かめてみてください。',
+    'math-quiz':
+      '計算クイズは、算数の計算の決まりどおりに式を解いて、答えの数を1つ出す問題です。電卓を使わずに、頭の中か紙の上で解いてみてください。',
+    'formula-puzzle':
+      '数式パズルは、決められた数字を1回ずつ使い、たし算・ひき算・かけ算・わり算とかっこを組み合わせて、目標の数を作る問題です。数字の順番を入れかえながら試してみてください。',
+    'number-quiz':
+      '数字クイズは、数字の並びやマスの決まりを見つけて、空いているところに入る数を考える問題です。まずは数字どうしの決まりを探してみてください。',
+    'anagram-quiz':
+      'アナグラムは、バラバラに並べかえた文字を正しい順に戻して、元の言葉を当てる問題です。文字の順番を入れかえながら考えてみてください。',
+    'crossword-quiz':
+      'クロスワードは、4つの漢字のどれと組み合わせても二字熟語になる、真ん中の1文字を当てる問題です。それぞれの漢字を使った言葉を思い浮かべてみてください。',
+    'mushikui-quiz':
+      '虫食い算クイズは、式の一部が□で隠れている計算で、□に入る数字を見つける問題です。わかっている数から逆にたどって考えてみてください。',
+    'yoji-quiz':
+      '四字熟語穴埋めは、四字熟語の□になっている漢字を当てる問題です。問題文の意味を手がかりに、言葉全体を思い浮かべてみてください。',
+    'reading-quiz':
+      '読解クイズは、短い文章を読んで、空いているところに一番合う言葉を選ぶ問題です。前後の文のつながりに注目してみてください。',
+    'business-manner':
+      'ビジネスマナーのクイズは、仕事の場面で役立つマナーや知識を、選択肢から選んで答える問題です。ふだんの仕事の場面を思い浮かべてみてください。',
+    'pc-skill-quiz':
+      'PCスキルクイズは、パソコンやExcel、メールなどを手早く使うための機能を当てる問題です。ふだんの作業を思い出しながら考えてみてください。',
+    'trivia-quiz':
+      '○×雑学クイズは、身近な生き物や暮らしの話が本当かどうかを、○か×で答える問題です。思い込みに気をつけて考えてみてください。',
+    'find-quiz':
+      '文字探しクイズは、よく似た文字がたくさん並ぶ中から、1つだけ違う文字を見つける問題です。端から順に、1文字ずつ見比べてみてください。',
+    'time-quiz':
+      '時間・日付計算クイズは、時刻や曜日、日数を計算して答える問題です。時計やカレンダーを思い浮かべながら解いてみてください。',
+    'money-quiz':
+      'お金の計算クイズは、買い物やお会計の場面で、金額や支払い方を計算する問題です。お財布の中を思い浮かべながら考えてみてください。',
+    'ai-quiz':
+      'AIクイズは、ChatGPTなどのAIにまつわる言葉や仕組みを、どれだけ説明できるかを試す問題です。ニュースで見聞きした言葉を思い出してみてください。',
+    'kanji-mistake':
+      '漢字間違い探しは、同じ漢字が並ぶ中に1つだけまぎれた、形の似た別の漢字を見つける問題です。へんやつくりに注目して見比べてみてください。'
+  };
+  $: categoryIntro = categoryIntros[doc?.category?.slug] || '';
+
   $: bodyHtml = (() => {
     const fromBody = toHtml(doc?.body);
     const text = fromBody.trim().length ? fromBody : toHtml(doc?.problemDescription);
-    return problemSentence ? `${text}<p>${escapeHtml(problemSentence)}</p>` : text;
+    const withFormula = problemSentence ? `${text}<p>${escapeHtml(problemSentence)}</p>` : text;
+    if (!withFormula.trim()) return withFormula;
+    return categoryIntro ? `<p>${escapeHtml(categoryIntro)}</p>${withFormula}` : withFormula;
   })();
 
   // 50〜60%地点でbodyHtmlをパラグラフ分割してインラインCTA用に上下2分割
@@ -236,6 +280,12 @@
     </div>
   {/if}
 
+  <!-- 並び: 問題画像 → 広告（画像のすぐ下の枠はそのまま）→ 問題文 → 広告 → ヒント → 正解ページへのボタン（NOBU 12/5） -->
+  <div class="image-ad">
+    <!-- 必須配信枠は高さを予約し、広告読み込み時のレイアウトシフトを防ぐ -->
+    <AdSense slot="4170928887" minHeight={250} showLabel />
+  </div>
+
   {#if bodyHtml}
     <section class="body">
       <div class="section-header">
@@ -251,11 +301,13 @@
     </section>
   {/if}
 
-  <!-- 並び: 問題画像 → 問題文 → 広告 → ヒント → 正解ページへのボタン（NOBU 12/5） -->
-  <div class="image-ad">
-    <!-- 必須配信枠は高さを予約し、広告読み込み時のレイアウトシフトを防ぐ -->
-    <AdSense slot="4170928887" minHeight={250} showLabel />
-  </div>
+  {#if hints.length}
+    <!-- 問題文とヒントの間の広告（NOBU 12/5）。正解ページで使っている既存の枠 5428887502 をここにも置く。
+         ヒントがない問題では正解ボタンのすぐ上に来て誤タップを招くので出さない -->
+    <div class="ad-buffer body-hint-ad">
+      <AdSense slot="5428887502" showLabel />
+    </div>
+  {/if}
 
   <section class="solve" aria-labelledby={hints.length ? hintsId + '-heading' : 'solve-heading'}>
     {#if hints.length}
