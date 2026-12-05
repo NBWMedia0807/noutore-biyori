@@ -171,7 +171,7 @@ test('quiz detail and answer pages retain navigation and ad slots without follow
 
     const questionPath = `/quiz/${encodeURIComponent(slug)}`;
     for (const [path, cta, slots] of [
-      [questionPath, '正解ページへ進む', ['4170928887', '3921249196', '1724332823']],
+      [questionPath, '正解ページへ進む', ['4170928887', '5428887502', '3921249196', '1724332823']],
       [`${questionPath}/answer`, '問題ページに戻る', ['4170928887', '3921249196', '5428887502', '1724332823']]
     ]) {
       const { response } = await verifyResponse(path, path);
@@ -281,15 +281,38 @@ test('canonical ページでも問題テキストを別の行に出さない', a
   assert.doesNotMatch(html, /2 &lt; 3 &amp; 4/);
 });
 
-test('問題ページの「ヒントと答え合わせ」見出しは画面に出さず、読み上げ用にだけ残す', async () => {
+test('問題ページは 画像→画像下広告→問題文→広告→ヒント（最初から表示）→正解ボタン→広告 の順に並ぶ', async () => {
   const { response } = await fetchWithLog('/category/sample-category/sample-quiz-a');
   assert.equal(response.status, 200);
-  const html = await response.text();
-  const heading = html.match(/<h2\b[^>]*\bid="solve-heading"[^>]*>/);
-  assert.ok(heading, '見出し要素は残す');
-  assert.match(heading[0], /class="sr-only[^"]*"/);
-  assert.doesNotMatch(heading[0], /article-section-heading/);
-  assert.match(html, /aria-labelledby="solve-heading"/);
+  const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '');
+  const image = html.search(/<img[^>]+alt="サンプルクイズAの問題イメージ"/);
+  const imageAd = html.indexOf('data-ad-slot="4170928887"');
+  const problem = html.indexOf('>問題</h2>');
+  const bodyAd = html.indexOf('data-ad-slot="5428887502"');
+  const hint = html.search(/<h2[^>]*>ヒント<\/h2>/);
+  const hintText = html.indexOf('ヒント1: 左右の並びに注目しましょう。');
+  const cta = html.indexOf('正解ページへ進む');
+  const belowCtaAd = html.indexOf('data-ad-slot="3921249196"');
+  const order = { image, imageAd, problem, bodyAd, hint, hintText, cta, belowCtaAd };
+  for (const [name, pos] of Object.entries(order)) {
+    assert.ok(pos >= 0, `${name} がない`);
+  }
+  const positions = Object.values(order);
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, '並び順');
+  // ヒントはボタンで隠さない
+  assert.doesNotMatch(html, /ヒントを見る|ヒントを隠す|hint-button/);
+  assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1);
+});
+
+test('問題文の頭にカテゴリの説明の一文が入る（計算クイズ）', async () => {
+  const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-brackets');
+  assert.equal(response.status, 200);
+  const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '');
+  const problem = html.indexOf('>問題</h2>');
+  const intro = html.indexOf('計算クイズは、算数の計算の決まりどおりに式を解いて');
+  const body = html.indexOf('式の答えを求めてください。', problem);
+  assert.ok(problem >= 0 && intro > problem && body > intro, '一文が問題文の頭にない ' + JSON.stringify({ problem, intro, body, around: html.slice(problem, problem + 600) }));
+  assert.equal([...html.matchAll(/計算クイズは、算数の計算の決まりどおり/g)].length, 1);
 });
 
 test('魔方陣のような複数行の盤面も問題文に出さない', async () => {
