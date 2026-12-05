@@ -105,6 +105,7 @@
 
   let problemSentence;
   let categoryIntro;
+  let introHtml;
   let bodyHtml;
   let bodyHtmlTop;
   let bodyHtmlBottom;
@@ -169,10 +170,10 @@
   $: bodyHtml = (() => {
     const fromBody = toHtml(doc?.body);
     const text = fromBody.trim().length ? fromBody : toHtml(doc?.problemDescription);
-    const withFormula = problemSentence ? `${text}<p>${escapeHtml(problemSentence)}</p>` : text;
-    if (!withFormula.trim()) return withFormula;
-    return categoryIntro ? `<p>${escapeHtml(categoryIntro)}</p>${withFormula}` : withFormula;
+    return problemSentence ? `${text}<p>${escapeHtml(problemSentence)}</p>` : text;
   })();
+  // カテゴリの一文は、関連問題リストを入れる位置を決める段落数に数えない（NOBU 12/5）
+  $: introHtml = categoryIntro && bodyHtml.trim() ? `<p>${escapeHtml(categoryIntro)}</p>` : '';
 
   // 50〜60%地点でbodyHtmlをパラグラフ分割してインラインCTA用に上下2分割
   $: {
@@ -190,7 +191,7 @@
       };
     };
     const { top, bottom } = splitBodyHtml(bodyHtml);
-    bodyHtmlTop = top;
+    bodyHtmlTop = introHtml + top;
     bodyHtmlBottom = bottom;
   }
 
@@ -296,7 +297,7 @@
         <InlineCta quizzes={inlineCtaQuizzes} />
         <div class="section-body">{@html bodyHtmlBottom}</div>
       {:else if bodyHtml}
-        <div class="section-body">{@html bodyHtml}</div>
+        <div class="section-body">{@html introHtml + bodyHtml}</div>
       {/if}
     </section>
   {/if}
@@ -403,7 +404,7 @@
     font-size: 0.9rem;
   }
 
-  /* 問題文とヒントの間の広告枠。文字やボタンと密着させない */
+  /* 画像のすぐ下の広告枠。文字やボタンと密着させない */
   .image-ad {
     padding-block: 24px;
   }
