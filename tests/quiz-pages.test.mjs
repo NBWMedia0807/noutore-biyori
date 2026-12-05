@@ -281,15 +281,23 @@ test('canonical ページでも問題テキストを別の行に出さない', a
   assert.doesNotMatch(html, /2 &lt; 3 &amp; 4/);
 });
 
-test('問題ページの「ヒントと答え合わせ」見出しは画面に出さず、読み上げ用にだけ残す', async () => {
+test('問題ページは 問題画像→問題文→広告→ヒント（最初から表示）→正解ページへのボタン の順に並ぶ', async () => {
   const { response } = await fetchWithLog('/category/sample-category/sample-quiz-a');
   assert.equal(response.status, 200);
-  const html = await response.text();
-  const heading = html.match(/<h2\b[^>]*\bid="solve-heading"[^>]*>/);
-  assert.ok(heading, '見出し要素は残す');
-  assert.match(heading[0], /class="sr-only[^"]*"/);
-  assert.doesNotMatch(heading[0], /article-section-heading/);
-  assert.match(html, /aria-labelledby="solve-heading"/);
+  const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '');
+  const image = html.search(/<img[^>]+alt="サンプルクイズAの問題イメージ"/);
+  const problem = html.indexOf('>問題</h2>');
+  const ad = html.indexOf('data-ad-slot="4170928887"');
+  const hint = html.search(/<h2[^>]*>ヒント<\/h2>/);
+  const hintText = html.indexOf('ヒント1: 左右の並びに注目しましょう。');
+  const cta = html.indexOf('正解ページへ進む');
+  for (const [name, pos] of Object.entries({ image, problem, ad, hint, hintText, cta })) {
+    assert.ok(pos >= 0, `${name} がない`);
+  }
+  assert.ok(image < problem && problem < ad && ad < hint && hint < hintText && hintText < cta, '並び順');
+  // ヒントはボタンで隠さない
+  assert.doesNotMatch(html, /ヒントを見る|ヒントを隠す|hint-button/);
+  assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1);
 });
 
 test('魔方陣のような複数行の盤面も問題文に出さない', async () => {

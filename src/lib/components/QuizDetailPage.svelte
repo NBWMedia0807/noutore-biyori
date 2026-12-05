@@ -55,7 +55,6 @@
   $: nextQuizUrl = nextQuiz?.slug ? quizHref(nextQuiz) : '/';
   $: nextQuizLabel = nextQuiz?.title ? `${nextQuiz.title}に挑戦する` : '最新の問題に挑戦する';
 
-  let hintOpen = false;
 
   // Portable Text (blocks) をテキストに変換する関数
   const blocksToText = (blocks) => {
@@ -183,10 +182,6 @@
 
   $: hintsId = doc?.slug ? `hints-${doc.slug}` : 'hints';
 
-  const toggleHints = () => {
-    hintOpen = !hintOpen;
-  };
-
   // 改行コードを <br> タグに変換する関数
   const formatText = (text) => {
     if (!text) return '';
@@ -241,11 +236,6 @@
     </div>
   {/if}
 
-  <div class="image-ad">
-    <!-- 必須配信枠は高さを予約し、広告読み込み時のレイアウトシフトを防ぐ -->
-    <AdSense slot="4170928887" minHeight={250} showLabel />
-  </div>
-
   {#if bodyHtml}
     <section class="body">
       <div class="section-header">
@@ -261,38 +251,29 @@
     </section>
   {/if}
 
-  <section class="solve" aria-labelledby="solve-heading">
-    <!-- 見出しは画面には出さない（ボタンだけで意味が通じるため）。読み上げ用にだけ残す -->
-    <h2 class="sr-only" id="solve-heading">
-      {hints.length ? 'ヒントと答え合わせ' : '答え合わせ'}
-    </h2>
-    {#if hints.length}
-      <div class="hints-toggle">
-        <button
-          type="button"
-          class="action-button hint-button"
-          aria-expanded={hintOpen}
-          aria-controls={hintsId}
-          on:click={toggleHints}
-        >
-          {hintOpen ? 'ヒントを隠す' : 'ヒントを見る'}
-        </button>
-      </div>
+  <!-- 並び: 問題画像 → 問題文 → 広告 → ヒント → 正解ページへのボタン（NOBU 12/5） -->
+  <div class="image-ad">
+    <!-- 必須配信枠は高さを予約し、広告読み込み時のレイアウトシフトを防ぐ -->
+    <AdSense slot="4170928887" minHeight={250} showLabel />
+  </div>
 
-      {#if hintOpen}
-        <section class="hints" id={hintsId}>
-          <div class="section-header">
-            <h3 class="article-section-heading">ヒント</h3>
-          </div>
-          <ul>
-            {#each hints as hint}
-              <li tabindex="-1">
-                {@html formatText(hint.text)}
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
+  <section class="solve" aria-labelledby={hints.length ? hintsId + '-heading' : 'solve-heading'}>
+    {#if hints.length}
+      <!-- ヒントはボタンで隠さず、最初から見せる -->
+      <section class="hints" id={hintsId}>
+        <div class="section-header">
+          <h2 class="article-section-heading" id={hintsId + '-heading'}>ヒント</h2>
+        </div>
+        <ul>
+          {#each hints as hint}
+            <li>
+              {@html formatText(hint.text)}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {:else}
+      <h2 class="sr-only" id="solve-heading">答え合わせ</h2>
     {/if}
 
     <nav class="to-answer">
@@ -368,6 +349,11 @@
     margin: 0;
     color: #555f6e;
     font-size: 0.9rem;
+  }
+
+  /* 問題文とヒントの間の広告枠。文字やボタンと密着させない */
+  .image-ad {
+    padding-block: 24px;
   }
 
   .problem-image + .image-ad {
@@ -458,14 +444,12 @@
     padding-bottom: 16px;
   }
 
-  .hints-toggle,
   .to-answer,
   .category-nav {
     display: flex;
     justify-content: center;
   }
 
-  .hints-toggle .action-button,
   .to-answer .action-button {
     width: 100%;
   }
@@ -500,12 +484,6 @@
   .primary {
     background: linear-gradient(135deg, #facc15, #f97316);
     color: #78350f;
-  }
-
-  .hint-button {
-    background: linear-gradient(135deg, #fde68a, #fcd34d);
-    color: #92400e;
-    padding-inline: 2rem;
   }
 
   /* 【修正】リストマーカーを消してスタイル調整 */
