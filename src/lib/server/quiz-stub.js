@@ -216,8 +216,40 @@ const STUB_QUIZZES = [
     problemDescription: '式の答えを求めてください。',
     answerImage: id === 'order' ? { asset: { url: '/stub-calculation-solution.svg' } } : null,
     answerExplanation: '計算の順番に注意して式を解きます。',
+    ...(id === 'order'
+      ? {
+          answerPoint: [
+            {
+              _type: 'block',
+              children: [{ _type: 'span', text: '割り算と掛け算は左から計算します。' }]
+            }
+          ],
+          alternativeSolution: [
+            {
+              _type: 'block',
+              children: [
+                {
+                  _type: 'span',
+                  text: '括弧を先に計算してから、左から順に処理しても同じ答えです。'
+                }
+              ]
+            }
+          ]
+        }
+      : {}),
     publishedAt: `2024-02-0${index + 1}T00:00:00Z`
-  }))
+  })),
+  {
+    _id: 'stub-geometry-1',
+    slug: 'geometry-quiz/stub-1',
+    title: '同じ向きの図形はどれ？',
+    category: { title: '図形クイズ', slug: 'geometry-quiz' },
+    quizType: 'geometry',
+    problemDescription: '並んだ図形から、向きの決まりを見つけてください。',
+    answerExplanation: '図の向きを順に見比べます。',
+    publishedAt: '2024-03-01T00:00:00Z',
+    _createdAt: '2024-03-01T00:00:00Z'
+  }
 ];
 
 export const isQuizStubEnabled = () => {

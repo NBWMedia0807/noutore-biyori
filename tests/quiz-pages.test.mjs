@@ -243,14 +243,57 @@ test(
   }
 );
 
-test('math-quiz の正解ページにほかの計算クイズへのリンクが出る', async () => {
+test('math-quiz の正解ページは同じ計算クイズを3本出し、他カテゴリは混ぜない', async () => {
   const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-order/answer');
   assert.equal(response.status, 200);
   const html = await response.text();
-  const relatedSection = html.match(/<section[^>]*aria-labelledby="arithmetic-links-heading"[^>]*>[\s\S]*?<\/section>/)?.[0];
+  const relatedSection = html.match(/<section[^>]*aria-labelledby="related-answer-heading"[^>]*>[\s\S]*?<\/section>/)?.[0];
   assert.ok(relatedSection);
-  assert.match(relatedSection, /<h2\b[^>]*\bid="arithmetic-links-heading"[^>]*>ほかの計算クイズに挑戦<\/h2>/);
-  assert.match(relatedSection, /href="\/quiz\/arithmetic-quiz\/stub-brackets"/);
+  assert.match(relatedSection, /ほかの計算クイズに挑戦/);
+  const hrefs = [...relatedSection.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(hrefs, [
+    '/quiz/arithmetic-quiz/stub-parentheses',
+    '/quiz/arithmetic-quiz/stub-priority',
+    '/quiz/arithmetic-quiz/stub-addition'
+  ]);
+  assert.equal(hrefs.includes('/quiz/arithmetic-quiz/stub-brackets'), false);
+  assert.match(html, /さらにもう一問！[\s\S]*href="\/quiz\/arithmetic-quiz\/stub-brackets"/);
+  assert.doesNotMatch(html, /id="arithmetic-links-heading"/);
+  assert.match(html, /<h3[^>]*>ポイント<\/h3>[\s\S]*割り算と掛け算は左から計算します。/);
+  assert.match(html, /<h3[^>]*>別の解き方<\/h3>[\s\S]*括弧を先に計算してから/);
+});
+
+test('ポイントと別の解き方がない記事では、その見出しを出さない', async () => {
+  const { response } = await fetchWithLog('/quiz/sample-quiz-a/answer');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<h2[^>]*>解説<\/h2>/);
+  assert.doesNotMatch(html, /<h3[^>]*>ポイント<\/h3>/);
+  assert.doesNotMatch(html, /<h3[^>]*>別の解き方<\/h3>/);
+});
+
+test('図形クイズはカテゴリページと記事で扱え、メニューには出さない', async () => {
+  const category = await fetchWithLog('/category/geometry-quiz');
+  assert.equal(category.response.status, 200);
+  const categoryHtml = await category.response.text();
+  assert.match(categoryHtml, /図形クイズ/);
+  assert.match(categoryHtml, /同じ向きの図形はどれ？/);
+
+  const article = await fetchWithLog('/quiz/geometry-quiz/stub-1');
+  assert.equal(article.response.status, 200);
+  const articleHtml = await article.response.text();
+  assert.match(articleHtml, /図の形や数、向きの決まりを見つけて答える問題です/);
+
+  const answer = await fetchWithLog('/quiz/geometry-quiz/stub-1/answer');
+  assert.equal(answer.response.status, 200);
+
+  const home = await fetchWithLog('/');
+  assert.equal(home.response.status, 200);
+  const homeHtml = await home.response.text();
+  const menu = homeHtml.match(/<nav[^>]*aria-label="カテゴリ"[\s\S]*?<\/nav>/)?.[0] ?? '';
+  assert.doesNotMatch(menu, /geometry-quiz/);
+  const tabs = homeHtml.match(/<ul class="nav-menu"[\s\S]*?<\/ul>/)?.[0] ?? '';
+  assert.doesNotMatch(tabs, /geometry-quiz/);
 });
 
 test('計算クイズの式は別の行ではなく、問題文の最後の一文として出す。解答データはHTMLに含めない', async () => {
