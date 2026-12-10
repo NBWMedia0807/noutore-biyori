@@ -3,9 +3,9 @@
 
   export let quizzes = [];
   export let headingId = 'related-heading';
+  export let headingText = '関連記事';
 
   const MAX_ITEMS = 12;
-  const headingText = '関連記事';
 
   $: items = Array.isArray(quizzes)
     ? quizzes.filter((quiz) => quiz?.slug).slice(0, MAX_ITEMS)
