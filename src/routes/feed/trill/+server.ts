@@ -9,7 +9,7 @@ import { portableTextToPlain } from '$lib/rss/portableText';
 import { resolvePublishedDate } from '$lib/queries/quizVisibility.js';
 import { RSS_TRILL_QUERY } from '$lib/queries/rssTrill.groq.js';
 import { withFeedUtm, FEED_UTM_SOURCE } from '$lib/utils/feedUtm.js';
-import { selectTrillDocs } from '$lib/rss/trillFeed.js';
+import { allocateTrillSlots } from '$lib/rss/trillFeed.js';
 
 export const prerender = false;
 export const config = { runtime: 'nodejs22.x' };
@@ -373,7 +373,8 @@ const buildFeed = (docs: any[], nowDate: Date = new Date()): string => {
 	const feedUrl = `${SITE_URL}${FEED_PATH}`;
 	// 公開から TRILL_FEED_DELAY_HOURS（48時間）経っていない記事・公開日時が読めない記事は出さない。
 	// クエリでも絞っているが、ここでも必ず弾く（二重の安全策）。理由は $lib/rss/trillFeed.js。
-	const itemsXml = selectTrillDocs(docs, nowDate)
+	// 48時間遅延で絞ったあと、カテゴリ枠（数式6・虫食い算6・アナグラム6・数字4・四字熟語3・穴埋め熟語2・マッチ棒3）で選ぶ。
+	const itemsXml = allocateTrillSlots(docs, nowDate)
 		.map(toItem)
 		.filter(Boolean)
 		.map((item) => buildItemXml(item!))
