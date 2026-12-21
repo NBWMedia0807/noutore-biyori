@@ -2,6 +2,7 @@
 //
 // `$lib/sanity.server.js` の差し替え版。
 // GROQ クエリの中身を見て、対応するサンプル記事（scripts/fixtures/）を返す。
+// TRILL フィードのテストは setTrillFixtureDocs / setTrillFixtureError で応答を差し替える。
 
 import {
   createSmartnewsFixtureArticles,
@@ -12,10 +13,71 @@ import {
 export const previewDraftsEnabled = false;
 export const shouldSkipSanityFetch = () => false;
 
+let trillDocs = [];
+let trillError = null;
+export const trillFetchLog = [];
+
+export const setTrillFixtureDocs = (docs) => {
+  trillDocs = Array.isArray(docs) ? docs : [];
+  trillError = null;
+  trillFetchLog.length = 0;
+};
+
+export const setTrillFixtureError = (error) => {
+  trillError = error ?? new Error('simulated sanity failure');
+  trillFetchLog.length = 0;
+};
+
+const relatedByCategoryFromDocs = (docs) => {
+  const byCat = new Map();
+  for (const doc of docs) {
+    const id = doc?.category?._id;
+    if (!id) continue;
+    if (!byCat.has(id)) byCat.set(id, { explicit: [], siblings: [] });
+    const bucket = byCat.get(id);
+    for (const rel of Array.isArray(doc.related) ? doc.related : []) {
+      if (rel?.slug && !bucket.explicit.some((entry) => entry.slug === rel.slug)) {
+        bucket.explicit.push({ title: rel.title, slug: rel.slug });
+      }
+    }
+    if (doc.slug && !bucket.siblings.some((entry) => entry.slug === doc.slug)) {
+      bucket.siblings.push({ title: doc.title, slug: doc.slug });
+    }
+  }
+  return [...byCat.entries()].map(([_id, bucket]) => ({
+    _id,
+    items: bucket.explicit.length ? bucket.explicit : bucket.siblings,
+  }));
+};
+
+const candidateFromDoc = (doc) => ({
+  _id: doc._id,
+  _updatedAt: doc._updatedAt,
+  publishedAt: doc.publishedAt,
+  _createdAt: doc._createdAt,
+  title: doc.title,
+  slug: doc.slug,
+  category: doc.category,
+});
+
 export const client = {
   config: () => ({ projectId: 'quljge22', dataset: 'production' }),
-  async fetch(query) {
+  async fetch(query, params) {
     const text = String(query ?? '');
+    if (text.includes('relatedByCategory') && text.includes('"candidates"')) {
+      trillFetchLog.push({ query: 'candidates', params });
+      if (trillError) throw trillError;
+      return {
+        candidates: trillDocs.map(candidateFromDoc),
+        relatedByCategory: relatedByCategoryFromDocs(trillDocs),
+      };
+    }
+    if (text.includes('_id in $ids')) {
+      trillFetchLog.push({ query: 'items', params });
+      if (trillError) throw trillError;
+      const ids = new Set(Array.isArray(params?.ids) ? params.ids : []);
+      return trillDocs.filter((doc) => ids.has(doc._id));
+    }
     // 記事本体のクエリだけが relatedLinks を投影している。
     // 配信記事はマッチ棒用と非マッチ棒用の2本に分かれている。
     if (text.includes('relatedLinks')) {
