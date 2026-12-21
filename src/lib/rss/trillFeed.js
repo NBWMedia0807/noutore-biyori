@@ -19,6 +19,22 @@ export const TRILL_FEED_DELAY_MS = TRILL_FEED_DELAY_SECONDS * 1000;
 /** フィードに出す最大件数（遅延で絞ったあとに数える） */
 export const TRILL_FEED_LIMIT = 30;
 
+/** trill:relatedItem の最大件数（従来どおり） */
+export const TRILL_RELATED_LIMIT = 3;
+
+/** 自分自身を除いても RELATED_LIMIT 件残るよう、カテゴリごとに取る件数 */
+export const TRILL_RELATED_FETCH = TRILL_RELATED_LIMIT + 1;
+
+/**
+ * 正常時の Cache-Control（グノシーと同じ方針）。
+ * - s-maxage=900: エッジに15分置く。s-maxage があるので PAGE_TAG が付き、公開時にまとめて消える。
+ * - stale-while-revalidate / stale-if-error: 期限切れ後や上流エラー時も古い版を返せるようにする。
+ * - max-age=60: ブラウザには長く持たせない。
+ * エラー時は呼び出し側で no-store にする。
+ */
+export const TRILL_CACHE_CONTROL =
+  'public, max-age=60, s-maxage=900, stale-while-revalidate=86400, stale-if-error=86400';
+
 const toTime = (value) => {
   if (value instanceof Date) return value.getTime();
   if (typeof value !== 'string' || !value.trim()) return NaN;
@@ -96,7 +112,7 @@ export const TRILL_CATEGORY_SLOTS = Object.freeze([
   { slug: 'number-quiz', slots: 4 },
   { slug: 'yoji-quiz', slots: 3 },
   { slug: 'jukugo-anaume-quiz', slots: 2 },
-  { slug: 'matchstick-quiz', slots: 3 }
+  { slug: 'matchstick-quiz', slots: 3 },
 ]);
 
 /** 枠が余ったときに先に補充する主力カテゴリ。 */
@@ -104,7 +120,7 @@ export const TRILL_FILL_PRIMARY = Object.freeze([
   'formula-puzzle',
   'mushikui-quiz',
   'anagram-quiz',
-  'number-quiz'
+  'number-quiz',
 ]);
 
 /** クエリで取る候補の最大件数（枠を組む前の候補。遅延で絞ったあとに数える）。 */
@@ -196,4 +212,35 @@ export const allocateTrillSlots = (docs, now = new Date(), options = {}) => {
   fillFrom(categorySlots.map((c) => c.slug).filter((slug) => !fillPrimary.includes(slug)));
 
   return selected.sort(byPublishedDesc).slice(0, maxItems);
+};
+
+/**
+ * カテゴリごとに1回だけ取った新着リストから、記事ごとの related を組み立てる。
+ *
+ * 以前は候補最大400件それぞれで「同じカテゴリの新しい順3件（自分を除く）」を GROQ の
+ * サブクエリで取っていた。結果は同じになるよう、カテゴリごとに LIMIT+1 件を取り、
+ * ここで自分自身（同じ slug）を除いて先頭 LIMIT 件を使う。
+ * カテゴリ参照がない記事は従来どおり related なし。
+ *
+ * @param {any[]} docs 配信する記事（category._id を持つ）
+ * @param {{ _id?: string, items?: any[] }[]} relatedByCategory
+ * @returns {any[]}
+ */
+export const attachTrillRelated = (docs, relatedByCategory) => {
+  const byCategory = new Map(
+    (Array.isArray(relatedByCategory) ? relatedByCategory : []).map((entry) => [
+      entry?._id,
+      Array.isArray(entry?.items) ? entry.items : [],
+    ])
+  );
+  return (Array.isArray(docs) ? docs : []).map((doc) => {
+    if (!doc || typeof doc !== 'object') return doc;
+    const categoryId = typeof doc.category?._id === 'string' ? doc.category._id : '';
+    const candidates = categoryId ? byCategory.get(categoryId) || [] : [];
+    const related = candidates
+      .filter((entry) => entry && typeof entry.slug === 'string' && entry.slug !== doc.slug)
+      .slice(0, TRILL_RELATED_LIMIT)
+      .map((entry) => ({ title: entry.title, slug: entry.slug }));
+    return { ...doc, related };
+  });
 };
