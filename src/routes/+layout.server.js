@@ -5,8 +5,10 @@ import {
   QUIZ_PUBLISHED_FILTER
 } from '$lib/queries/quizVisibility.js';
 import { getQuizStubCategories } from '$lib/server/quiz-stub.js';
+import { withoutHiddenMenuCategories } from '$lib/config/menuCategories.js';
 
 // グローバルナビ（TOPページ等の水平タブ）に表示するカテゴリの並び順（左→右）。
+// 図形クイズ（geometry-quiz）は公開直後はメニューに出さないため、このリストには入れない。
 // slug は Sanity のカテゴリ title でマッチングして実 slug に解決する。
 // pinnedSlug:true の項目は title 照合せず必ずこの slug を使う
 // （難読漢字は kanji-quiz / nandoku-kanji の2スラッグを統合する静的ルートへ固定）。
@@ -100,7 +102,7 @@ export const load = async () => {
   if (shouldSkipSanityFetch()) {
     const categories = getQuizStubCategories();
     return {
-      categories,
+      categories: withoutHiddenMenuCategories(categories),
       globalNav: resolveGlobalNav(categories)
     };
   }
@@ -132,8 +134,9 @@ export const load = async () => {
   const categories = _cache.data;
 
   return {
-    // ハンバーガーメニュー用: 全カテゴリ（公開クイズ優先・title昇順）
-    categories,
+    // ハンバーガーメニュー用: 公開クイズのあるカテゴリ（title昇順）。
+    // geometry-quiz は最初は出さない。
+    categories: withoutHiddenMenuCategories(categories),
     // グローバルナビ用: 指定順の5カテゴリ（実データで slug を解決）
     globalNav: resolveGlobalNav(categories)
   };

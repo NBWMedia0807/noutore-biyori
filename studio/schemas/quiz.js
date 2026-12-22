@@ -223,6 +223,52 @@ export default defineType({
         })
       ]
     }),
+    // 計算クイズの解説に出す任意項目。未入力の記事ではサイトに出さない。
+    // 生成側は answerExplanation と同じ Portable Text（block の配列）で保存する。
+    defineField({
+      name: 'answerPoint',
+      title: 'ポイント',
+      description:
+        '正解ページの解説に「ポイント」として出します。空の記事では出しません。answerExplanation と同じ本文形式で入力してください。',
+      type: 'array',
+      group: 'content',
+      of: [
+        defineArrayMember({
+          type: 'block',
+          styles: [{ title: '標準', value: 'normal' }],
+          lists: [],
+          marks: {
+            decorators: [
+              { title: '太字', value: 'strong' },
+              { title: '斜体', value: 'em' }
+            ],
+            annotations: []
+          }
+        })
+      ]
+    }),
+    defineField({
+      name: 'alternativeSolution',
+      title: '別の解き方',
+      description:
+        '正解ページの解説に「別の解き方」として出します。空の記事では出しません。answerExplanation と同じ本文形式で入力してください。',
+      type: 'array',
+      group: 'content',
+      of: [
+        defineArrayMember({
+          type: 'block',
+          styles: [{ title: '標準', value: 'normal' }],
+          lists: [],
+          marks: {
+            decorators: [
+              { title: '太字', value: 'strong' },
+              { title: '斜体', value: 'em' }
+            ],
+            annotations: []
+          }
+        })
+      ]
+    }),
     defineField({
       name: 'closingMessage',
       title: '締め文',
@@ -425,6 +471,7 @@ export default defineType({
         list: [
           { title: 'マッチ棒', value: 'matchstick' },
           { title: '算数・数学', value: 'arithmetic' },
+          { title: '図形', value: 'geometry' },
           { title: '漢字', value: 'kanji' },
           { title: '四字熟語・ことわざ', value: 'idiom' },
           { title: 'PCスキル', value: 'pc-skill' },

@@ -11,6 +11,7 @@
   const { quiz } = data;
   $: nextChallenge = data.nextChallenge;
   const relatedQuizzes = Array.isArray(data?.related) ? data.related : [];
+  const relatedHeading = data?.relatedHeading || '関連記事';
   const publishedDate = resolvePublishedDate(quiz, quiz.slug);
   const publishedLabel = formatPublishedDateLabel(publishedDate, { context: quiz.slug });
 
@@ -86,6 +87,9 @@
     explanationHtml && closingHtml && !explanationPlain.includes(closingPlain)
       ? explanationHtml + closingHtml
       : explanationHtml;
+  // ポイントと別の解き方は、生成側が項目を保存した記事だけ出す。
+  const pointHtml = toHtml(quiz?.answerPoint);
+  const alternativeHtml = toHtml(quiz?.alternativeSolution);
   // 問題ページへは canonical（/category/[cat]/[slug]）で直接戻り、308リダイレクトを回避する
   const questionPath = quizHref(quiz);
 </script>
@@ -121,12 +125,22 @@
     <AdSense slot="4170928887" minHeight={250} showLabel />
   </div>
 
-  {#if answerHtml}
+  {#if answerHtml || pointHtml || alternativeHtml}
     <section class="answer-explanation">
       <div class="section-header">
         <h2 class="article-section-heading">解説</h2>
       </div>
-      <div class="section-body">{@html answerHtml}</div>
+      {#if answerHtml}
+        <div class="section-body">{@html answerHtml}</div>
+      {/if}
+      {#if pointHtml}
+        <h3 class="article-section-heading">ポイント</h3>
+        <div class="section-body">{@html pointHtml}</div>
+      {/if}
+      {#if alternativeHtml}
+        <h3 class="article-section-heading">別の解き方</h3>
+        <div class="section-body">{@html alternativeHtml}</div>
+      {/if}
     </section>
   {/if}
 
@@ -170,43 +184,16 @@
   <RelatedQuizSection
     quizzes={relatedQuizzes}
     headingId="related-answer-heading"
+    headingText={relatedHeading}
   />
 
   <!-- 正解ページ: 関連記事の後の広告 -->
   <div class="ad-buffer">
     <AdSense slot="1724332823" />
   </div>
-
-  {#if data.arithmeticLinks?.length}
-    <section class="arithmetic-links" aria-labelledby="arithmetic-links-heading">
-      <h2 class="article-section-heading" id="arithmetic-links-heading">ほかの計算クイズに挑戦</h2>
-      <ul>
-        {#each data.arithmeticLinks as link}
-          <li><a href={quizHref(link)}>{link.title}</a></li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
 </article>
 
 <style>
-  .arithmetic-links {
-    margin-top: 24px;
-  }
-
-  .arithmetic-links ul {
-    list-style: none;
-  }
-
-  .arithmetic-links a {
-    display: flex;
-    align-items: center;
-    min-height: 48px;
-    padding-block: 8px;
-    border-bottom: 1px solid #dce0e5;
-    font-weight: 700;
-  }
-
   .answer-page {
     max-width: 762px;
     margin: 24px auto 56px;
@@ -263,6 +250,10 @@
 
   .section-header {
     margin-bottom: 16px;
+  }
+
+  .answer-explanation h3 {
+    margin-top: 1.5rem;
   }
 
   .section-body :global(p) {

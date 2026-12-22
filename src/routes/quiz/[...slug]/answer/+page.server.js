@@ -26,6 +26,8 @@ const Q = /* groq */ `*[_type == "quiz" && slug.current == $slug${QUIZ_PUBLISHED
   problemImage{ asset->{ url, metadata } },
   mainImage{ asset->{ url, metadata } },
   answerExplanation,
+  answerPoint,
+  alternativeSolution,
   closingMessage,
   publishedAt,
   _createdAt,
@@ -57,11 +59,9 @@ const nextChallengeQuery = /* groq */ `{
 const arithmeticLinksQuery = /* groq */ `*[
   ${candidateFilter}
   && (quizType == "arithmetic" || !defined(quizType))
-] | order(${publishedTime} desc, slug.current asc)[0...8]{
-  title, "slug": slug.current
-}`;
+] | order(${publishedTime} desc, slug.current asc)[0...8]${candidateFields}`;
 
-async function fetchArithmeticLinks(quiz) {
+async function fetchArithmeticCandidates(quiz) {
   if (!isArithmeticQuiz(quiz)) return [];
 
   try {
@@ -84,7 +84,7 @@ async function fetchArithmeticLinks(quiz) {
       candidates = await client.fetch(arithmeticLinksQuery, { slug: quiz.slug, categoryId: quiz.categoryId });
     }
 
-    return selectArithmeticLinks(quiz, candidates);
+    return Array.isArray(candidates) ? candidates : [];
   } catch {
     return [];
   }
@@ -122,14 +122,25 @@ export async function load({ params, setHeaders }) {
     throw redirect(308, `/quiz/${quiz.slug}/answer`);
   }
 
-  const [related, nextChallenge, arithmeticLinks] = await Promise.all([
-    fetchRelatedQuizzes({
-      slug: quiz.slug,
-      categorySlug: quiz.category?.slug ?? null
-    }),
+  const arithmetic = isArithmeticQuiz(quiz);
+  const [mixedRelated, nextChallenge, arithmeticCandidates] = await Promise.all([
+    arithmetic
+      ? Promise.resolve([])
+      : fetchRelatedQuizzes({
+          slug: quiz.slug,
+          categorySlug: quiz.category?.slug ?? null
+        }),
     fetchNextChallenge(quiz),
-    fetchArithmeticLinks(quiz),
+    fetchArithmeticCandidates(quiz)
   ]);
+  // 計算クイズは、他カテゴリが混ざる関連記事の代わりに同じ計算クイズを3本出す。
+  // 「さらにもう一問」に出した1本は、下の3本には重ねない。
+  const related = arithmetic
+    ? selectArithmeticLinks(quiz, arithmeticCandidates, {
+        excludeSlugs: [nextChallenge?.slug]
+      })
+    : mixedRelated;
+  const relatedHeading = arithmetic ? 'ほかの計算クイズに挑戦' : '関連記事';
 
   setHeaders({ 'Cache-Control': 'public, max-age=60, s-maxage=300' });
 
@@ -138,6 +149,8 @@ export async function load({ params, setHeaders }) {
   const answerPath = `${quizPath}/answer`;
   const plainAnswer = portableTextToPlain(quiz?.answerExplanation);
   const plainClosing = portableTextToPlain(quiz?.closingMessage);
+  const plainPoint = portableTextToPlain(quiz?.answerPoint).trim();
+  const plainAlternative = portableTextToPlain(quiz?.alternativeSolution).trim();
   const seoDescription = (plainAnswer || plainClosing || '').trim() || `${quiz.title}の正解と解説。`;
   const seoImage = resolveQuizOgImage(quiz);
   const publishedAt = resolvePublishedDate(quiz, quiz?._id ?? quiz?.slug ?? answerPath);
@@ -150,7 +163,13 @@ export async function load({ params, setHeaders }) {
   breadcrumbs.push({ name: '正解', url: answerPath });
 
   // FAQPage構造化データ（Google検索でFAQリッチスニペット表示の可能性を高める）
-  const faqAnswerText = (plainAnswer || plainClosing || `${quiz.title}の正解と解説。`).trim();
+  const faqAnswerText = [
+    (plainAnswer || plainClosing || `${quiz.title}の正解と解説。`).trim(),
+    plainPoint ? `ポイント: ${plainPoint}` : '',
+    plainAlternative ? `別の解き方: ${plainAlternative}` : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
   const faqSchema = {
     '@type': 'FAQPage',
     mainEntity: [
@@ -185,8 +204,8 @@ export async function load({ params, setHeaders }) {
   return {
     quiz,
     related,
+    relatedHeading,
     nextChallenge,
-    arithmeticLinks,
     ui: {
       showHeader: true,
       hideGlobalNavTabs: true,
