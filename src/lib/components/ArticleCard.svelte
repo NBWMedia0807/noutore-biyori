@@ -148,11 +148,19 @@
     font-weight: 700;
   }
 
+  /* タイトルは最大2行（3行以上は2行目末尾を「…」）。1行でも2行分の高さを確保し、
+     全カードの高さを統一する（PC の font-size 変更にも em 指定でそのまま追従） */
   .article-card__title {
     margin-block: 3px;
     font-size: 1rem;
     font-weight: 700;
     line-height: 1.45;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    height: calc(1.45em * 2);
   }
 
   time {

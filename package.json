@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "ENABLE_QUIZ_STUB=1 SKIP_SANITY=1 QUIZ_KNOWN_SLUGS=sample-quiz-a,sample-quiz-b node --test tests/quiz-pages.test.mjs",
     "test:quiz": "ENABLE_QUIZ_STUB=1 SKIP_SANITY=1 QUIZ_KNOWN_SLUGS=sample-quiz-a,sample-quiz-b node --test tests/quiz-pages.test.mjs",
+    "test:top-page": "node --test tests/top-page-curation.test.mjs",
     "test:gunosy": "node --test tests/gunosy-feed.test.mjs",
     "test:merkystyle": "node --import ./tests/helpers/register-kit-alias.mjs --test tests/merkystyle-feed.test.mjs tests/merkystyle-feed-cache.test.mjs tests/merkystyle-thumbnail.test.mjs tests/merkystyle-feed-route.test.mjs",
     "test:landing": "node --test tests/landing-log.test.mjs",
