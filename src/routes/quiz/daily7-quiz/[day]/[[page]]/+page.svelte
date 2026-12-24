@@ -119,7 +119,7 @@
   {/if}
 
   {#if data.page === 2}
-    <GoogleFavorite source="daily7_page2" />
+    <GoogleFavorite source="daily7_page2" spaced />
   {/if}
 
   <div class="cta-ad-spacer" aria-hidden="true"></div>
