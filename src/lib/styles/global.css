@@ -19,12 +19,14 @@ html {
   --medium-gray: #6b7280;
   --light-gray: #f9fafb;
   --white: #ffffff;
+  /* 見出し下線・ボタン塗りのオレンジ（現行の #ed9200） */
+  --primary: #ed9200;
 }
 
 body {
   font-family: 'Hiragino Sans', 'BIZ UDPGothic', 'Yu Gothic', 'Meiryo', system-ui, sans-serif;
   line-height: 1.6;
-  background: var(--light-yellow);
+  background: var(--white);
   color: var(--dark-gray);
   min-height: 100vh;
   display: flex;
@@ -99,8 +101,7 @@ header {
 
 .main-nav {
   background: var(--white);
-  padding: 0.5rem 0;
-  box-shadow: 0 4px 20px rgba(255, 193, 7, 0.12);
+  border-bottom: 1px solid #dce0e5;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -109,7 +110,6 @@ header {
 .nav-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 1rem;
 
   /* スマホで1行横スクロール */
   display: flex;
@@ -135,7 +135,7 @@ header {
   flex-wrap: nowrap;         /* 1行固定 */
   gap: 0.5rem;
   margin: 0;
-  padding: 0 0.25rem;
+  padding: 0;
   min-width: max-content;    /* アイテム合計幅に合わせてスクロール */
 }
 
@@ -147,20 +147,174 @@ header {
 .nav-link {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 0.5rem 1rem;
-  border-radius: 999px;
-  background: var(--light-amber);
-  color: #92400e;
-  font-weight: 600;
+  min-height: 44px;
+  padding-inline: 4px;
+  border-bottom: 3px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 700;
   text-decoration: none;
-  transition: background 0.2s ease, transform 0.2s ease;
-  white-space: nowrap;       /* 折り返し防止 */
+  white-space: nowrap;
 }
 
 .nav-link:hover {
-  background: var(--light-orange);
-  transform: translateY(-1px);
+  text-decoration: underline;
+}
+
+.nav-link[aria-current='page'] {
+  border-bottom-color: #ed9200;
+}
+
+.article-section-heading {
+  padding-bottom: 8px;
+  border-bottom: 3px solid #ed9200;
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+h3.article-section-heading {
+  font-size: 1.125rem;
+}
+
+.category-list-heading {
+  padding-left: 14px;
+  margin-bottom: 24px;
+  border-left: 5px solid #ed9200;
+}
+
+.category-list-heading h1 {
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  line-height: 1.45;
+}
+
+.category-list-heading [aria-live] {
+  margin-top: 4px;
+  color: #555f6e;
+}
+
+.category-list-heading ~ .category-browse {
+  margin-top: 24px;
+}
+
+/* ===== TOP・全記事一覧・カテゴリー一覧の共通パーツ ===== */
+
+/* 見出し行：現行の下線3px #ed9200 のまま、横に小さなラベルや件数 */
+.section-heading-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-bottom: 8px;
+  border-bottom: 3px solid var(--primary);
+}
+
+.section-heading-row .article-section-heading {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.section-label {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid #f0c36d;
+  border-radius: 4px;
+  background: #fff8e6;
+  color: #884000;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.section-lead {
+  margin-top: 8px;
+  color: #555f6e;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.list-count {
+  color: #555f6e;
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* セクション同士の間隔（間の広告枠が畳まれても詰まりすぎない） */
+.home-section ~ .home-section {
+  margin-top: 40px;
+}
+
+/* コーナー間の広告枠。未配信（unfilled / 畳み）のときは余白ごと消す */
+.corner-ad {
+  margin-block: 24px;
+}
+
+.corner-ad:has(> .adsense-container.ad-collapsed),
+.corner-ad:has(ins.adsbygoogle[data-ad-status='unfilled']) {
+  display: none;
+  margin: 0;
+}
+
+@media (min-width: 800px) {
+  .corner-ad {
+    margin-block: 32px;
+  }
+}
+
+/* 一覧の下のボタン（1段目：オレンジ塗り、2段目：白背景・オレンジ枠） */
+.category-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  margin-bottom: 8px;
+}
+
+.category-more__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 2px solid var(--primary);
+  border-radius: 8px;
+  background: #fff;
+  color: #884000;
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.category-more__btn:hover {
+  background: #fff8e6;
+  text-decoration: underline;
+}
+
+.category-more__btn--primary {
+  background: var(--primary);
+  color: #3d1d00;
+}
+
+.category-more__btn--primary:hover {
+  background: #d98500;
+  text-decoration: underline;
+}
+
+.category-more__btn::after {
+  content: '›';
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+@media (769px <= width < 1280px) {
+  main:has(> .home-page, > .category-list-heading, > .quiz-index) {
+    width: 100%;
+  }
 }
 
 main {
@@ -224,15 +378,15 @@ footer {
   }
 
   .nav-container {
-    padding: 0 0.75rem;
-    scroll-snap-type: x proximity;  /* 横スクロールの操作感UP */
+    width: calc(100% - 2rem);
+    scroll-padding-inline-end: 24px;
   }
 
   .nav-menu {
     flex-wrap: nowrap;
     justify-content: flex-start;
     gap: 0.75rem;
-    min-width: max-content;
+    padding-inline-end: 24px;
   }
 
   main {
@@ -244,9 +398,15 @@ footer {
     padding: 1.5rem 1rem 1.5rem;
   }
 
-  .nav-link {
-    padding: 0.5rem 0.85rem;
+  .main-nav::after {
+    content: '';
+    position: absolute;
+    inset: 0 1rem 0 auto;
+    width: 24px;
+    background: linear-gradient(to right, transparent, var(--white));
+    pointer-events: none;
   }
+
 
   footer {
     margin-top: 0;

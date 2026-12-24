@@ -9,11 +9,22 @@
   import SEO from '$lib/components/SEO.svelte';
   import { shouldNoindexForQuery } from '$lib/utils/trackingParams.js';
   import { isWorkersDevHost } from '$lib/staging-host.js';
+  import { createAdCloseTracker } from '$lib/ad-close-scroll-top.js';
+  import { startRewardedScrollLock } from '$lib/rewarded-scroll-lock.js';
+  import { createScrollTopGuard } from '$lib/scroll-top-guard.js';
+  import { SIDE_RAIL_SLOT } from '$lib/config/ads.js';
   import { env } from '$env/dynamic/public';
   const PUBLIC_PUBLISHER_CENTER_VERIFICATION = env.PUBLIC_PUBLISHER_CENTER_VERIFICATION ?? '';
 
-  // サイドレール広告スロットID（AdSenseダッシュボードで作成した専用スロットに変更してください）
-  const SIDE_RAIL_SLOT = '5756190566';
+  const informationLinks = [
+    { href: '/about', label: '会社概要' },
+    { href: '/author/editorial-team', label: '著者情報' },
+    { href: '/privacy-policy', label: 'プライバシーポリシー' },
+    { href: '/terms', label: '利用規約' },
+    { href: '/disclaimer', label: '免責事項' },
+    { href: '/contact', label: 'お問い合わせ' }
+  ];
+
   const AD_CLIENT = 'ca-pub-2298313897414846';
 
   /** @type {HTMLDivElement|null} */
@@ -38,20 +49,61 @@
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
     } catch (_) {}
+    // 未配信なら 160x600 の予約を畳む（手動サイドレール）
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      if (ins.dataset.adStatus === 'unfilled' || attempts > 40) {
+        clearInterval(timer);
+        if (ins.dataset.adStatus === 'unfilled' || !ins.querySelector('iframe')) {
+          container.style.display = 'none';
+          container.style.height = '0';
+          container.style.minHeight = '0';
+          ins.style.height = '0';
+          if (ins.dataset.adStatus !== 'unfilled') watchSideRailLateFill(container, ins);
+        }
+      }
+    }, 100);
   }
 
-  // ユーザーのページ遷移ごとにサイドレールの <ins> を作り直して再リクエストする。
-  // 描画済みの <ins> へ再pushしてもAdSense側で拒否され、セッション中ずっと
-  // 同じ広告が表示され続ける（インプレッション機会の損失）ため。
+  // 4秒で畳んだサイドレールに、あとから広告が届いたら元に戻す（30秒まで見張る）
+  function watchSideRailLateFill(container, ins) {
+    if (typeof MutationObserver === 'undefined') return;
+    let timer = null;
+    const obs = new MutationObserver(() => {
+      if (ins.dataset.adStatus === 'unfilled' || !ins.isConnected) {
+        stop();
+        return;
+      }
+      if (ins.dataset.adStatus === 'filled' || ins.querySelector('iframe')) {
+        container.style.removeProperty('display');
+        container.style.removeProperty('height');
+        container.style.removeProperty('min-height');
+        ins.style.height = '600px';
+        stop();
+      }
+    });
+    function stop() {
+      obs.disconnect();
+      if (timer !== null) clearTimeout(timer);
+    }
+    obs.observe(ins, { attributes: true, attributeFilter: ['data-ad-status', 'height'], childList: true, subtree: true });
+    timer = setTimeout(stop, 30000);
+  }
+
   let sideRailPath = '';
-  function refreshSideRails(path) {
-    if (!adsenseRequestsAllowed() || !path || path === sideRailPath) return;
+  function refreshSideRails(path = window.location.pathname) {
+    if (!/^\d{10}$/.test(SIDE_RAIL_SLOT) || !adsenseRequestsAllowed()) return;
+
+    const pathChanged = path !== sideRailPath;
     sideRailPath = path;
-    if (window.innerWidth < 1540) return;
     for (const container of [leftRailRef, rightRailRef]) {
       if (!container) continue;
-      container.innerHTML = '';
-      mountSideRailAd(container);
+      if (pathChanged) container.replaceChildren();
+      // 表示する幅は CSS で判定。同じページで幅を戻したときは読み込み済みの枠を再利用する。
+      if (!container.firstChild && getComputedStyle(container).display !== 'none') {
+        mountSideRailAd(container);
+      }
     }
   }
 
@@ -93,8 +145,24 @@
   //   2本目以降のクリック＝広告インプレッションの源泉を自ら潰していた）
   const isForwardNavigation = (navigation) => navigation?.type !== 'popstate';
 
+  // 全画面広告の開閉の見張りと、広告を閉じたあとにTOPへ戻す処理（onMount で用意する）
+  /** @type {ReturnType<typeof createAdCloseTracker> | null} */
+  let adCloseTracker = null;
+  let forceScrollTop = () => {};
+  // リンクで移った直後の数秒、広告側の「前の位置へ戻すスクロール」を打ち消す（onMount で用意する）
+  /** @type {ReturnType<typeof createScrollTopGuard> | null} */
+  let scrollTopGuard = null;
+  // #google_vignette は広告の印で、ページ内の見出しへのリンクではない
+  const anchorHash = (url) => {
+    const hash = url?.hash ?? '';
+    return hash && !hash.includes('google_vignette') ? hash : '';
+  };
+  const pageKey = (url) => (url ? `${url.pathname}${url.search}` : null);
+
   beforeNavigate((navigation) => {
     navigatingPending = isForwardNavigation(navigation);
+    // 次の移動が始まったら見張りをやめる（「戻る」で読んでいた位置に戻すのを邪魔しない）
+    scrollTopGuard?.stop();
   });
 
   afterNavigate((navigation) => {
@@ -103,6 +171,16 @@
     const to = navigation?.to;
     // ページ遷移ごとにサイドレール広告を再描画（同一パスでは再実行しない）
     refreshSideRails(to?.url?.pathname ?? window.location.pathname);
+
+    // 全画面広告の表示中や閉じた直後にページが変わったら、遷移の種類に関係なくTOPから出す。
+    // 広告が履歴を操作して閉じると、ルーターがこの移動を「戻る」（popstate）と同じに扱い、
+    // 前のページで読んでいた位置を新しいページに当ててしまうため。
+    const fromKey = pageKey(navigation?.from?.url);
+    const pageChanged = fromKey !== null && fromKey !== pageKey(to?.url);
+    if (pageChanged && adCloseTracker?.isShowingOrRecent()) {
+      forceScrollTop();
+      scrollTopGuard?.arm();
+    }
 
     // 戻る/進むはスクロール位置を復元させる（TOPへ戻さない）
     if (!isForwardNavigation(navigation)) return;
@@ -114,10 +192,13 @@
     }
 
     // 通常の遷移はTOPから読み始める（ページ内アンカー遷移は除く）
-    if (!to?.url?.hash) {
+    if (!anchorHash(to?.url)) {
       requestAnimationFrame(() => {
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       });
+      // 全画面広告を閉じて移った場合、約1秒後に広告側が前のページの位置へ
+      // スクロールし直す。ユーザーが触るまでの数秒だけ、それを打ち消してTOPに保つ。
+      if (pageChanged) scrollTopGuard?.arm();
     }
   });
 
@@ -176,11 +257,14 @@
     }
     const scrollToTop = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     scrollToTop();
+    const rewardedScrollLock = startRewardedScrollLock(window);
+    scrollTopGuard = createScrollTopGuard(window);
 
     // 全画面広告（vignette/インタースティシャル/オファーウォール）は閉じる際に
     // スクロールロックを解除して「広告表示前の位置」へ復元するため、TOPに戻らない。
     // 復元処理に勝てるよう、複数回に分けてTOPへ戻す。
-    const forceScrollTop = () => {
+    forceScrollTop = () => {
+      rewardedScrollLock.restoreToTop();
       scrollToTop();
       requestAnimationFrame(scrollToTop);
       setTimeout(scrollToTop, 60);
@@ -201,7 +285,9 @@
     // サイドレール広告を初期化（十分な画面幅がある場合のみ）。
     // afterNavigate は初回ナビゲーションでも発火するが、
     // タイミング差異に備えてここでも冪等に呼んでおく。
-    refreshSideRails(window.location.pathname);
+    refreshSideRails();
+    const handleRailResize = () => refreshSideRails();
+    window.addEventListener('resize', handleRailResize);
 
     // GA4はga.tsのloadGtagOnce()に一本化（二重読み込み防止）
     loadGtagOnce();
@@ -209,26 +295,23 @@
 
     // AdSenseのインタースティシャル(vignette)は表示時にURLへ #google_vignette を付与する。
     // ただし pushState による付与は hashchange/popstate を発火しないため、イベント監視に
-    // 加えてポーリングでも状態を確認し、「開いていた→閉じた」遷移でTOPへ戻す。
-    let vignetteWasOpen = window.location.hash.includes('google_vignette');
-    // 「遷移を挟んで出た広告か」は開いた瞬間に判定して覚えておく。
-    // 閉じた時点で判定すると、広告を長く開いたままにされただけで
-    // 「遷移とは無関係」と誤判定してしまうため。
-    let vignetteFollowedNavigation = vignetteWasOpen;
+    // 加えてポーリングでも状態を確認し、「開いていた→閉じた」でTOPへ戻す。
+    // 閉じたかどうかは、ハッシュの消滅ではなく背面スクロールのロック解除で見る
+    // （#google_vignette は閉じたあとも URL に残ることがあるため）。
+    // 「遷移を挟んで出た広告か」は開いた瞬間に判定して覚えておく
+    // （閉じた時点で判定すると、広告を長く開いたままにされただけで誤判定するため）。
+    adCloseTracker = createAdCloseTracker({
+      now: () => Date.now(),
+      isLocked: () => rewardedScrollLock.isLocked(),
+      hasVignetteHash: () => window.location.hash.includes('google_vignette'),
+      isNavigationRelated,
+      onClosedAfterNavigation: () => forceScrollTop(),
+      // 読み込んだ時点で #google_vignette が付いていたら、移動を挟んで出た広告とみなす
+      followedOnStart: window.location.hash.includes('google_vignette')
+    });
     const checkVignette = () => {
-      const open = window.location.hash.includes('google_vignette');
-      if (open) {
-        if (!vignetteWasOpen) {
-          vignetteFollowedNavigation = isNavigationRelated();
-        }
-        vignetteWasOpen = true;
-      } else if (vignetteWasOpen) {
-        vignetteWasOpen = false;
-        // 遷移を挟まずに出た広告（記事末尾までのスクロール・30秒無操作など）は、
-        // 閉じたあとも読んでいた位置のままにする。
-        if (vignetteFollowedNavigation) forceScrollTop();
-        vignetteFollowedNavigation = false;
-      }
+      rewardedScrollLock.sync();
+      adCloseTracker?.check();
     };
     window.addEventListener('hashchange', checkVignette);
     window.addEventListener('popstate', checkVignette);
@@ -246,6 +329,12 @@
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      adCloseTracker = null;
+      scrollTopGuard?.stop();
+      scrollTopGuard = null;
+      forceScrollTop = () => {};
+      rewardedScrollLock.stop();
+      window.removeEventListener('resize', handleRailResize);
       window.removeEventListener('hashchange', checkVignette);
       window.removeEventListener('popstate', checkVignette);
       clearInterval(vignettePoll);
@@ -279,6 +368,8 @@
   description={seo.description}
   canonical={seo.canonical}
   image={seo.image}
+  imageWidth={seo.imageWidth}
+  imageHeight={seo.imageHeight}
   noindex={noindexPage}
   type={seo.type ?? 'website'}
   jsonld={seo.jsonld ?? null}
@@ -286,7 +377,7 @@
 />
 
 {#if ui.showHeader !== false}
-  <header data-review-mode={reviewMode}>
+  <header google-side-rail-overlap="false" data-review-mode={reviewMode}>
     <div class="header-content">
       <a href="/" class="logo-section" aria-label="脳トレ日和 トップページ">
         <img
@@ -329,7 +420,7 @@
         <span aria-hidden="true">✕</span>
       </button>
 
-      <nav class="menu-section" aria-label="カテゴリ">
+      <nav google-side-rail-overlap="false" class="menu-section" aria-label="カテゴリ">
         <p class="menu-section-heading">カテゴリ</p>
         <ul class="menu-list">
           {#if data?.categories?.length}
@@ -340,15 +431,12 @@
         </ul>
       </nav>
 
-      <nav class="menu-section" aria-label="メニュー">
+      <nav google-side-rail-overlap="false" class="menu-section" aria-label="メニュー">
         <p class="menu-section-heading">メニュー</p>
         <ul class="menu-list">
-          <li><a href="/about" on:click={closeMenu}>会社概要</a></li>
-          <li><a href="/author/editorial-team" on:click={closeMenu}>著者情報</a></li>
-          <li><a href="/privacy-policy" on:click={closeMenu}>プライバシーポリシー</a></li>
-          <li><a href="/terms" on:click={closeMenu}>利用規約</a></li>
-          <li><a href="/disclaimer" on:click={closeMenu}>免責事項</a></li>
-          <li><a href="/contact" on:click={closeMenu}>お問い合わせ</a></li>
+          {#each informationLinks as { href, label } (href)}
+            <li><a {href} on:click={closeMenu}>{label}</a></li>
+          {/each}
         </ul>
       </nav>
     </div>
@@ -356,15 +444,18 @@
   </div>
 {/if}
 
-{#if !ui.hideGlobalNavTabs && data?.globalNav?.length}
-  <nav class="main-nav">
+{#if data?.globalNav?.length}
+  <nav google-side-rail-overlap="false" class="main-nav" aria-label="主要カテゴリ">
     <div class="nav-container">
       <ul class="nav-menu">
         {#each data.globalNav as c (c.title)}
           <li>
-            <a href={`/category/${c.slug}`} class="nav-link" data-sveltekit-preload-data
-              >{c.title}</a
-            >
+            <a
+              href={`/category/${c.slug}`}
+              class="nav-link"
+              aria-current={$page.url.pathname === `/category/${c.slug}` ? 'page' : undefined}
+              data-sveltekit-preload-data
+            >{c.title}</a>
           </li>
         {/each}
       </ul>
@@ -379,21 +470,22 @@
 {/if}
 
 <!-- サイドレール広告（PC幅が十分な場合のみ表示） -->
-<aside class="side-rail side-rail--left" aria-hidden="true">
-  <div class="side-rail__inner" bind:this={leftRailRef}></div>
-</aside>
-<aside class="side-rail side-rail--right" aria-hidden="true">
-  <div class="side-rail__inner" bind:this={rightRailRef}></div>
-</aside>
+<div class="side-rail side-rail--left" google-side-rail-overlap="false" bind:this={leftRailRef}></div>
+<div class="side-rail side-rail--right" google-side-rail-overlap="false" bind:this={rightRailRef}></div>
 
-<main class={mainClass}>
+<main google-side-rail-overlap="false" class={mainClass}>
   <slot />
 </main>
 
-<footer data-review-mode={reviewMode}>
+<footer google-side-rail-overlap="false" data-review-mode={reviewMode}>
   <div class="footer-content">
-    <p class="footer-copy">&copy; 2025年9月 脳トレ日和</p>
+    <p class="footer-copy">&copy; 2025 脳トレ日和</p>
     <p class="footer-tagline">毎日の脳トレで健康な生活を</p>
+    <nav class="footer-links" aria-label="運営情報">
+      {#each informationLinks as { href, label } (href)}
+        <a {href}>{label}</a>
+      {/each}
+    </nav>
     <p class="footer-rights">合同会社NBWMedia All Rights Reserved.</p>
   </div>
 </footer>
@@ -408,6 +500,20 @@
   .footer-copy,
   .footer-tagline {
     margin: 0.25rem 0;
+  }
+
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1rem;
+    margin: 0.75rem 0;
+    font-size: 0.875rem;
+  }
+
+  .footer-links a {
+    color: inherit;
+    text-decoration: underline;
   }
 
   .footer-rights {
@@ -583,27 +689,39 @@
   .side-rail {
     display: none;
     position: fixed;
-    top: 140px; /* header + sticky nav の高さ分 */
+    top: 168px; /* デスクトップのヘッダーとナビの下から表示 */
     width: 160px;
-    height: 0; /* flex コンテナに高さを与えない */
-    z-index: 10; /* sticky nav (z-index:100) より下、コンテンツより上 */
-    flex: none;
-    overflow: visible;
+    height: 600px;
+    z-index: 10; /* sticky nav (z-index:100) より下 */
   }
 
-  .side-rail--left {
-    /* コンテンツ左端の外側に配置: 50vw - (コンテンツ幅/2) - 広告幅 - gap */
-    left: calc(50vw - 600px - 160px - 8px);
+  @media (1280px <= width < 1540px) {
+    main {
+      width: min(1200px, calc(100% - 208px));
+      margin-inline: auto 192px;
+    }
+
+    .side-rail--right {
+      display: block;
+      right: 16px;
+    }
   }
 
-  .side-rail--right {
-    right: calc(50vw - 600px - 160px - 8px);
-  }
-
-  /* 1540px以上（コンテンツ1200px + 左右160px×2 + 余裕）で表示 */
   @media (min-width: 1540px) {
+    main {
+      width: 1200px;
+    }
+
     .side-rail {
       display: block;
+    }
+
+    .side-rail--left {
+      left: calc(50% - 600px - 160px - 8px);
+    }
+
+    .side-rail--right {
+      right: calc(50% - 600px - 160px - 8px);
     }
   }
 </style>

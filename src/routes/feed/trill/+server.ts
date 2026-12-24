@@ -1,25 +1,17 @@
 // src/routes/feed/trill/+server.ts
 import type { RequestHandler } from './$types';
-import { createClient } from '@sanity/client';
-import { SANITY_DEFAULTS } from '$lib/sanityDefaults.js';
+import { client } from '$lib/sanity.server.js';
 import { getAbsoluteUrl } from '$lib/rss/getAbsoluteUrl';
 import { buildImageUrl } from '$lib/rss/images';
 import { toRfc822 } from '$lib/rss/toRfc822';
 import { portableTextToPlain } from '$lib/rss/portableText';
 import { resolvePublishedDate } from '$lib/queries/quizVisibility.js';
-import { RSS_TRILL_QUERY } from '$lib/queries/rssTrill.groq.js';
+import { RSS_TRILL_CANDIDATES_QUERY, RSS_TRILL_ITEMS_QUERY } from '$lib/queries/rssTrill.groq.js';
 import { withFeedUtm, FEED_UTM_SOURCE } from '$lib/utils/feedUtm.js';
+import { allocateTrillSlots, attachTrillRelated, TRILL_CACHE_CONTROL } from '$lib/rss/trillFeed.js';
 
 export const prerender = false;
 export const config = { runtime: 'nodejs22.x' };
-
-// useCdn:false で api.sanity.io に直接接続（CDNのホスト許可リスト制限を回避）
-const sanityClient = createClient({
-	projectId: import.meta.env?.VITE_SANITY_PROJECT_ID || SANITY_DEFAULTS.projectId,
-	dataset: import.meta.env?.VITE_SANITY_DATASET || SANITY_DEFAULTS.dataset,
-	apiVersion: import.meta.env?.VITE_SANITY_API_VERSION || SANITY_DEFAULTS.apiVersion,
-	useCdn: false
-});
 
 const SITE_NAME = '脳トレ日和'; // 脳トレ日和
 const SITE_URL = 'https://noutorebiyori.com';
@@ -367,10 +359,13 @@ const buildItemXml = (item: NonNullable<ReturnType<typeof toItem>>): string => {
 	return lines.join('\n');
 };
 
-const buildFeed = (docs: any[]): string => {
-	const now = toRfc822(new Date());
+const buildFeed = (docs: any[], nowDate: Date = new Date()): string => {
+	const now = toRfc822(nowDate);
 	const feedUrl = `${SITE_URL}${FEED_PATH}`;
-	const itemsXml = docs
+	// 公開から TRILL_FEED_DELAY_HOURS（48時間）経っていない記事・公開日時が読めない記事は出さない。
+	// クエリでも絞っているが、ここでも必ず弾く（二重の安全策）。理由は $lib/rss/trillFeed.js。
+	// 48時間遅延で絞ったあと、カテゴリ枠（数式6・虫食い算6・アナグラム6・数字4・四字熟語3・穴埋め熟語2・マッチ棒3）で選ぶ。
+	const itemsXml = allocateTrillSlots(docs, nowDate)
 		.map(toItem)
 		.filter(Boolean)
 		.map((item) => buildItemXml(item!))
@@ -396,22 +391,77 @@ const buildFeed = (docs: any[]): string => {
 	].join('\n');
 };
 
-export const GET: RequestHandler = async ({ setHeaders }) => {
-	const headers = {
-		'Content-Type': 'application/xml; charset=utf-8',
-		'Cache-Control': 'public, max-age=300, s-maxage=3600'
-	};
-	setHeaders(headers);
+const SUCCESS_HEADERS = {
+	'Content-Type': 'application/xml; charset=utf-8',
+	'Cache-Control': TRILL_CACHE_CONTROL
+};
 
+const ERROR_HEADERS = {
+	'Content-Type': 'text/plain; charset=utf-8',
+	'Cache-Control': 'no-store'
+};
+
+const readStaleFeed = async (
+	platform: { caches?: { default?: Cache } } | undefined,
+	url: URL | undefined
+) => {
+	const cache =
+		platform?.caches?.default ?? (globalThis as { caches?: { default?: Cache } }).caches?.default;
+	if (!cache || typeof cache.match !== 'function' || !url) return null;
 	try {
-		const docs: any[] = await sanityClient.fetch(RSS_TRILL_QUERY);
-		const feed = buildFeed(Array.isArray(docs) ? docs : []);
-		return new Response(feed, { status: 200, headers });
+		const hit = await cache.match(new Request(url.toString(), { method: 'GET' }));
+		if (!hit?.ok) return null;
+		const body = await hit.text();
+		if (!body.includes('<item>')) return null;
+		return body;
+	} catch {
+		return null;
+	}
+};
+
+const hydrateSelected = async (selected: any[]) => {
+	const ids = selected.map((doc) => doc?._id).filter((id) => typeof id === 'string' && id);
+	if (ids.length === 0) return [];
+	const fetched: any[] = await client.fetch(RSS_TRILL_ITEMS_QUERY, { ids });
+	const byId = new Map(
+		(Array.isArray(fetched) ? fetched : []).map((doc) => [doc?._id, doc] as const)
+	);
+	return selected.map((doc) => byId.get(doc._id)).filter(Boolean);
+};
+
+export const GET: RequestHandler = async ({ platform, url }) => {
+	// setHeaders は使わない（SvelteKit は setHeaders の値で Response のヘッダーを上書きするため、
+	// エラー時の 503 にも正常時の public キャッシュ指定が付いてしまう）。
+	try {
+		const startedAt = Date.now();
+		const listing: { candidates?: any[]; relatedByCategory?: any[] } | null = await client.fetch(
+			RSS_TRILL_CANDIDATES_QUERY
+		);
+		const candidates = Array.isArray(listing?.candidates) ? listing.candidates : [];
+		const selected = allocateTrillSlots(candidates);
+		const hydrated = await hydrateSelected(selected);
+		const docs = attachTrillRelated(hydrated, listing?.relatedByCategory ?? []);
+		const feed = buildFeed(docs);
+		console.info(
+			`[feed/trill] candidates=${candidates.length} selected=${selected.length} items=${docs.length} ms=${Date.now() - startedAt}`
+		);
+		return new Response(feed, { status: 200, headers: SUCCESS_HEADERS });
 	} catch (err: any) {
 		console.error('[feed/trill] fetch error:', err?.message ?? String(err));
-		return new Response(buildFeed([]), {
+		const stale = await readStaleFeed(platform, url);
+		if (stale) {
+			return new Response(stale, {
+				status: 200,
+				headers: {
+					...SUCCESS_HEADERS,
+					'x-trill-feed-stale': '1'
+				}
+			});
+		}
+		// 一時障害で 0 件の RSS を返すと、媒体側が「配信記事なし」と取り込む恐れがある。
+		return new Response('TRILL feed temporarily unavailable', {
 			status: 503,
-			headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' }
+			headers: ERROR_HEADERS
 		});
 	}
 };
