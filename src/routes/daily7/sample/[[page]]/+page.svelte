@@ -24,7 +24,7 @@
 
   <div class="ad-box"><span>広告</span></div>
 
-  {#each data.questions as q (q.no)}
+  {#each data.questions as q, i (q.no)}
     <section class="d7-q">
       <h2 class="d7-qno">第{q.no}問<span class="d7-cat">{q.cat}</span></h2>
       {#if q.problemUrl}
@@ -45,7 +45,10 @@
         </div>
       {/if}
     </section>
-    <div class="ad-box"><span>広告</span></div>
+    {#if !(data.page === 2 && i === data.questions.length - 1)}
+      <!-- 2ページ目の7問目のあとは、すぐ下の記事下の広告と重ならないよう入れない -->
+      <div class="ad-box"><span>広告</span></div>
+    {/if}
   {/each}
 
   {#if data.page === 1}
