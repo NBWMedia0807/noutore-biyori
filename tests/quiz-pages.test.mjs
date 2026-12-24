@@ -142,7 +142,7 @@ after(async () => {
   }
 });
 
-test('quiz detail and answer pages respond with 200', async () => {
+test('quiz detail and answer pages retain navigation and ad slots without follow buttons', async () => {
   const slugs = await resolveSlugs();
   assert.ok(slugs.length >= 2, 'At least two slugs are required for the smoke test');
 
@@ -169,8 +169,158 @@ test('quiz detail and answer pages respond with 200', async () => {
       return result;
     };
 
-    await verifyResponse(`/quiz/${encodeURIComponent(slug)}`, `/quiz/${slug}`);
-    await verifyResponse(`/quiz/${encodeURIComponent(slug)}/answer`, `/quiz/${slug}/answer`);
+    const questionPath = `/quiz/${encodeURIComponent(slug)}`;
+    for (const [path, cta, slots] of [
+      [questionPath, '正解ページへ進む', ['4170928887', '5428887502', '3921249196', '1724332823']],
+      [`${questionPath}/answer`, '問題ページに戻る', ['4170928887', '3921249196', '5428887502', '1724332823']]
+    ]) {
+      const { response } = await verifyResponse(path, path);
+      const html = await response.text();
+      assert.doesNotMatch(html, /フォローする|SNSも毎日更新中/, path);
+      const reservedAd = html.indexOf('data-ad-slot="4170928887"');
+      assert.match(html, /<p class="ad-label[^"]*">広告<\/p>/, path);
+      if (slug === 'sample-quiz-a') {
+        const image = html.search(/<img[^>]+alt="(?:サンプルクイズAの問題イメージ|正解画像)"/);
+        assert.ok(image >= 0 && image < reservedAd, `${path} should show the image before the ad`);
+      }
+      const secondAd = html.indexOf('data-ad-slot="3921249196"');
+      const ctaSpacer = html.indexOf('class="cta-ad-spacer');
+      assert.ok(ctaSpacer > html.lastIndexOf(cta) && secondAd > ctaSpacer, path);
+      if (path === questionPath) {
+        assert.doesNotMatch(html, /to-answer--mobile/, path);
+        assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1, path);
+      }
+      assert.ok(html.includes(cta), `${path} should include ${cta}`);
+      assert.deepEqual(
+        [...html.matchAll(/data-ad-slot="([0-9]+)"/g)].map((match) => match[1]),
+        slots,
+        `${path} should retain its ad slots in order`
+      );
+    }
   }
 });
 
+test(
+  'stub answer links to one next quiz in the same category after the explanation',
+  {
+    skip: !KNOWN_SLUGS.includes('sample-quiz-a'),
+  },
+  async () => {
+    const { response } = await fetchWithLog('/quiz/sample-quiz-a/answer');
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const challenge = html.indexOf('さらにもう一問！');
+    const note = html.indexOf('※複数の正解');
+    assert.ok(note >= 0 && challenge > note);
+    const slice = html.slice(challenge, html.indexOf('</section>', challenge));
+    assert.match(slice, /href="\/category\/sample-category\/sample-quiz-next"/);
+    assert.match(slice, /<img\b[^>]*src="[^"]+"[^>]*loading="lazy"[^>]*width="160"[^>]*height="90"/);
+
+    assert.doesNotMatch(slice, /<source\b/);
+
+    const { response: single } = await fetchWithLog('/quiz/sample-quiz-b/answer');
+    assert.equal(single.status, 200);
+    assert.doesNotMatch(await single.text(), /さらにもう一問！/);
+  }
+);
+
+test(
+  '締めの一言は単独のブロックにせず、解説の最後の段落に入れる',
+  {
+    skip: !KNOWN_SLUGS.includes('sample-quiz-a'),
+  },
+  async () => {
+    const { response } = await fetchWithLog('/quiz/sample-quiz-a/answer');
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const explanation = html.match(/<section[^>]*class="answer-explanation[^"]*"[^>]*>[\s\S]*?<\/section>/)?.[0];
+    assert.ok(explanation);
+    const paragraphs = [...explanation.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((m) => m[1]);
+    assert.equal(paragraphs.at(-1), '明日も新しい問題を公開予定です。ぜひ挑戦してください！');
+    const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
+    assert.equal(visible.split('明日も新しい問題を公開予定です。').length - 1, 1);
+    assert.doesNotMatch(html, /class="closing/);
+  }
+);
+
+test('math-quiz の正解ページにほかの計算クイズへのリンクが出る', async () => {
+  const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-order/answer');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const relatedSection = html.match(/<section[^>]*aria-labelledby="arithmetic-links-heading"[^>]*>[\s\S]*?<\/section>/)?.[0];
+  assert.ok(relatedSection);
+  assert.match(relatedSection, /<h2\b[^>]*\bid="arithmetic-links-heading"[^>]*>ほかの計算クイズに挑戦<\/h2>/);
+  assert.match(relatedSection, /href="\/quiz\/arithmetic-quiz\/stub-brackets"/);
+});
+
+test('計算クイズの式は別の行ではなく、問題文の最後の一文として出す。解答データはHTMLに含めない', async () => {
+  const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-order');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.doesNotMatch(visible, /class="problem-text/);
+  assert.match(visible, /式の答えを求めてください。[\s\S]*?<p>120 ÷ \(9 − 3\) × \(7 − 2\) − 8 の答えは？<\/p>/);
+  assert.doesNotMatch(html, /計算の順番に注意して式を解きます。|stub-calculation-solution\.svg/);
+});
+
+test('既存相当の記事では canonical ページに従来の問題文を表示する', async () => {
+  const { response } = await fetchWithLog('/category/sample-category/sample-quiz-a');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<h2[^>]*>問題<\/h2>[\s\S]*?図形の位置関係から隠れた規則を見つけてください。/);
+  assert.doesNotMatch(html, /<p class="problem-text|図形の位置を数字に置き換えると答えが導けます。/);
+});
+
+test('canonical ページでも問題テキストを別の行に出さない', async () => {
+  const { response } = await fetchWithLog('/category/matchstick/sample-quiz-b');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.doesNotMatch(html.replace(/<script[\s\S]*?<\/script>/g, ''), /class="problem-text/);
+  assert.match(html, /マッチ棒を一本だけ動かして正しい式にしてください。/);
+  // 計算・虫食い算以外のカテゴリでは、式を文章に足さない
+  assert.doesNotMatch(html, /2 &lt; 3 &amp; 4/);
+});
+
+test('問題ページは 画像→画像下広告→問題文→広告→ヒント（最初から表示）→正解ボタン→広告 の順に並ぶ', async () => {
+  const { response } = await fetchWithLog('/category/sample-category/sample-quiz-a');
+  assert.equal(response.status, 200);
+  const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '');
+  const image = html.search(/<img[^>]+alt="サンプルクイズAの問題イメージ"/);
+  const imageAd = html.indexOf('data-ad-slot="4170928887"');
+  const problem = html.indexOf('>問題</h2>');
+  const bodyAd = html.indexOf('data-ad-slot="5428887502"');
+  const hint = html.search(/<h2[^>]*>ヒント<\/h2>/);
+  const hintText = html.indexOf('ヒント1: 左右の並びに注目しましょう。');
+  const cta = html.indexOf('正解ページへ進む');
+  const belowCtaAd = html.indexOf('data-ad-slot="3921249196"');
+  const order = { image, imageAd, problem, bodyAd, hint, hintText, cta, belowCtaAd };
+  for (const [name, pos] of Object.entries(order)) {
+    assert.ok(pos >= 0, `${name} がない`);
+  }
+  const positions = Object.values(order);
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, '並び順');
+  // ヒントはボタンで隠さない
+  assert.doesNotMatch(html, /ヒントを見る|ヒントを隠す|hint-button/);
+  assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1);
+});
+
+test('問題文の頭にカテゴリの説明の一文が入る（計算クイズ）', async () => {
+  const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-brackets');
+  assert.equal(response.status, 200);
+  const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '');
+  const problem = html.indexOf('>問題</h2>');
+  const intro = html.indexOf('計算クイズは、算数の計算の決まりどおりに式を解いて');
+  const body = html.indexOf('式の答えを求めてください。', problem);
+  assert.ok(problem >= 0 && intro > problem && body > intro, '一文が問題文の頭にない ' + JSON.stringify({ problem, intro, body, around: html.slice(problem, problem + 600) }));
+  assert.equal([...html.matchAll(/計算クイズは、算数の計算の決まりどおり/g)].length, 1);
+});
+
+test('魔方陣のような複数行の盤面も問題文に出さない', async () => {
+  const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-brackets');
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  const visible = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  assert.doesNotMatch(visible, /class="problem-text/);
+  assert.doesNotMatch(visible, /18　1　□/);
+  assert.match(visible, /式の答えを求めてください。/);
+});

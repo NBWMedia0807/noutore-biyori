@@ -4,7 +4,6 @@
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
   import InlineCta from '$lib/components/InlineCta.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
-  import SnsFollowCard from '$lib/components/SnsFollowCard.svelte';
   import { quizHref, quizAnswerHref } from '$lib/utils/quizLinks.js';
 
   export let data;
@@ -34,8 +33,7 @@
   $: publishedLabel = formatPublishedDateLabel(publishedAt, { context: publishContext });
 
   $: fallbackQuizImage = doc?.problemImage ?? doc?.mainImage;
-  $: fallbackImageUrl =
-    fallbackQuizImage?.asset?.url ?? doc?.answerImage?.asset?.url ?? '/logo.svg';
+  $: fallbackImageUrl = fallbackQuizImage?.asset?.url ?? '/logo.svg';
 
   $: problemImageSource = doc?.problemImage ?? doc?.mainImage ?? null;
   $: problemImageSet = problemImageSource
@@ -57,7 +55,6 @@
   $: nextQuizUrl = nextQuiz?.slug ? quizHref(nextQuiz) : '/';
   $: nextQuizLabel = nextQuiz?.title ? `${nextQuiz.title}に挑戦する` : '最新の問題に挑戦する';
 
-  let hintOpen = false;
 
   // Portable Text (blocks) をテキストに変換する関数
   const blocksToText = (blocks) => {
@@ -105,6 +102,10 @@
     return '';
   };
 
+
+  let problemSentence;
+  let categoryIntro;
+  let introHtml;
   let bodyHtml;
   let bodyHtmlTop;
   let bodyHtmlBottom;
@@ -112,12 +113,67 @@
   let hints = [];
   let hintsId;
 
+  // 計算クイズ・虫食い算の式は、別の行ではなく問題文の最後の一文として出す。
+  // 1行で収まる式だけが対象。魔方陣のような複数行の盤面は文章に入らないので出さない（盤面は問題画像で見せる）。
+  const problemSentenceTemplates = {
+    'math-quiz': (formula) => `${formula} の答えは？`,
+    'mushikui-quiz': (formula) => `${formula} の□に入る数字は？`
+  };
+  $: problemSentence = (() => {
+    const formula = typeof doc?.problemText === 'string' ? doc.problemText.trim() : '';
+    if (!formula || /[\r\n]/.test(formula)) return '';
+    const template = problemSentenceTemplates[doc?.category?.slug];
+    return template ? template(formula) : '';
+  })();
+
+  // 問題文の頭に入れる、カテゴリの説明の一文（答えのヒントは入れない）。NOBU 12/5
+  const categoryIntros = {
+    'matchstick-quiz':
+      'マッチ棒クイズは、マッチ棒で並べた式の棒を動かして、正しい式に直す問題です。棒を増やしたり減らしたりはせず、外した棒を別の場所に置き直します。',
+    'difficult-kanji':
+      '難読漢字クイズでは、ふだんの読み方では読みにくい言葉や地名を出題しています。読み方を思い浮かべてから、正解ページで確かめてみてください。',
+    'math-quiz':
+      '計算クイズは、算数の計算の決まりどおりに式を解いて、答えの数を1つ出す問題です。電卓を使わずに、頭の中か紙の上で解いてみてください。',
+    'formula-puzzle':
+      '数式パズルは、決められた数字を1回ずつ使い、たし算・ひき算・かけ算・わり算とかっこを組み合わせて、目標の数を作る問題です。数字の順番を入れかえながら試してみてください。',
+    'number-quiz':
+      '数字クイズは、数字の並びやマスの決まりを見つけて、空いているところに入る数を考える問題です。まずは数字どうしの決まりを探してみてください。',
+    'anagram-quiz':
+      'アナグラムは、バラバラに並べかえた文字を正しい順に戻して、元の言葉を当てる問題です。文字の順番を入れかえながら考えてみてください。',
+    'crossword-quiz':
+      'クロスワードは、4つの漢字のどれと組み合わせても二字熟語になる、真ん中の1文字を当てる問題です。それぞれの漢字を使った言葉を思い浮かべてみてください。',
+    'mushikui-quiz':
+      '虫食い算クイズは、式の一部が□で隠れている計算で、□に入る数字を見つける問題です。わかっている数から逆にたどって考えてみてください。',
+    'yoji-quiz':
+      '四字熟語穴埋めは、四字熟語の□になっている漢字を当てる問題です。問題文の意味を手がかりに、言葉全体を思い浮かべてみてください。',
+    'reading-quiz':
+      '読解クイズは、短い文章を読んで、空いているところに一番合う言葉を選ぶ問題です。前後の文のつながりに注目してみてください。',
+    'business-manner':
+      'ビジネスマナーのクイズは、仕事の場面で役立つマナーや知識を、選択肢から選んで答える問題です。ふだんの仕事の場面を思い浮かべてみてください。',
+    'pc-skill-quiz':
+      'PCスキルクイズは、パソコンやExcel、メールなどを手早く使うための機能を当てる問題です。ふだんの作業を思い出しながら考えてみてください。',
+    'trivia-quiz':
+      '○×雑学クイズは、身近な生き物や暮らしの話が本当かどうかを、○か×で答える問題です。思い込みに気をつけて考えてみてください。',
+    'find-quiz':
+      '文字探しクイズは、よく似た文字がたくさん並ぶ中から、1つだけ違う文字を見つける問題です。端から順に、1文字ずつ見比べてみてください。',
+    'time-quiz':
+      '時間・日付計算クイズは、時刻や曜日、日数を計算して答える問題です。時計やカレンダーを思い浮かべながら解いてみてください。',
+    'money-quiz':
+      'お金の計算クイズは、買い物やお会計の場面で、金額や支払い方を計算する問題です。お財布の中を思い浮かべながら考えてみてください。',
+    'ai-quiz':
+      'AIクイズは、ChatGPTなどのAIにまつわる言葉や仕組みを、どれだけ説明できるかを試す問題です。ニュースで見聞きした言葉を思い出してみてください。',
+    'kanji-mistake':
+      '漢字間違い探しは、同じ漢字が並ぶ中に1つだけまぎれた、形の似た別の漢字を見つける問題です。へんやつくりに注目して見比べてみてください。'
+  };
+  $: categoryIntro = categoryIntros[doc?.category?.slug] || '';
+
   $: bodyHtml = (() => {
     const fromBody = toHtml(doc?.body);
-    if (fromBody.trim().length) return fromBody;
-    const fromProblem = toHtml(doc?.problemDescription);
-    return fromProblem;
+    const text = fromBody.trim().length ? fromBody : toHtml(doc?.problemDescription);
+    return problemSentence ? `${text}<p>${escapeHtml(problemSentence)}</p>` : text;
   })();
+  // カテゴリの一文は、関連問題リストを入れる位置を決める段落数に数えない（NOBU 12/5）
+  $: introHtml = categoryIntro && bodyHtml.trim() ? `<p>${escapeHtml(categoryIntro)}</p>` : '';
 
   // 50〜60%地点でbodyHtmlをパラグラフ分割してインラインCTA用に上下2分割
   $: {
@@ -135,7 +191,7 @@
       };
     };
     const { top, bottom } = splitBodyHtml(bodyHtml);
-    bodyHtmlTop = top;
+    bodyHtmlTop = introHtml + top;
     bodyHtmlBottom = bottom;
   }
 
@@ -171,10 +227,6 @@
 
   $: hintsId = doc?.slug ? `hints-${doc.slug}` : 'hints';
 
-  const toggleHints = () => {
-    hintOpen = !hintOpen;
-  };
-
   // 改行コードを <br> タグに変換する関数
   const formatText = (text) => {
     if (!text) return '';
@@ -186,23 +238,16 @@
 
 </script>
 
-<main class="quiz-detail hide-chrome">
+<article class="quiz-detail hide-chrome">
   <header class="quiz-header">
     {#if category}
-      <div class="quiz-meta-row">
-        <a class="category-chip" href={categoryUrl}>{category.title}</a>
-      </div>
+      <a class="category-chip" href={categoryUrl}>{category.title}</a>
     {/if}
     <h1 class="quiz-title">{doc.title}</h1>
     {#if publishedLabel}
-      <p class="quiz-date">公開日: {publishedLabel}</p>
+      <p class="quiz-date">公開日: <time datetime={publishedAt}>{publishedLabel}</time></p>
     {/if}
   </header>
-
-  <!-- タイトル直下: 固定レクタングルバナー広告（必須配信） -->
-  <!-- noutorebiyori_記事内_タイトル下_固定レクタングル -->
-  <!-- 必須配信のため高さを予約してCLS（読込時のガタつき）を防ぐ -->
-  <AdSense slot="4170928887" minHeight={250} />
 
   {#if problemImageSet?.src}
     <div class="problem-image">
@@ -236,65 +281,74 @@
     </div>
   {/if}
 
-  <!-- 記事内: 問題画像下の広告 -->
-  <AdSense slot="3921249196" />
+  <!-- 並び: 問題画像 → 広告（画像のすぐ下の枠はそのまま）→ 問題文 → 広告 → ヒント → 正解ページへのボタン（NOBU 12/5） -->
+  <div class="image-ad">
+    <!-- 必須配信枠は高さを予約し、広告読み込み時のレイアウトシフトを防ぐ -->
+    <AdSense slot="4170928887" minHeight={250} showLabel />
+  </div>
 
   {#if bodyHtml}
-    <section class="body content-card">
+    <section class="body">
       <div class="section-header">
-        <h2>問題</h2>
+        <h2 class="article-section-heading">問題</h2>
       </div>
       {#if bodyHtmlBottom && inlineCtaQuizzes.length > 0}
         <div class="section-body">{@html bodyHtmlTop}</div>
         <InlineCta quizzes={inlineCtaQuizzes} />
         <div class="section-body">{@html bodyHtmlBottom}</div>
-      {:else}
-        <div class="section-body">{@html bodyHtml}</div>
+      {:else if bodyHtml}
+        <div class="section-body">{@html introHtml + bodyHtml}</div>
       {/if}
     </section>
   {/if}
 
   {#if hints.length}
-    <div class="hints-toggle">
-      <button
-        type="button"
-        class="action-button hint-button"
-        aria-expanded={hintOpen}
-        aria-controls={hintsId}
-        on:click={toggleHints}
-      >
-        {hintOpen ? 'ヒントを隠す' : 'ヒントを見る'}
-      </button>
+    <!-- 問題文とヒントの間の広告（NOBU 12/5）。正解ページで使っている既存の枠 5428887502 をここにも置く。
+         ヒントがない問題では正解ボタンのすぐ上に来て誤タップを招くので出さない -->
+    <div class="ad-buffer body-hint-ad">
+      <AdSense slot="5428887502" showLabel />
     </div>
+  {/if}
 
-    {#if hintOpen}
-      <section class="hints content-card" id={hintsId}>
+  <section class="solve" aria-labelledby={hints.length ? hintsId + '-heading' : 'solve-heading'}>
+    {#if hints.length}
+      <!-- ヒントはボタンで隠さず、最初から見せる -->
+      <section class="hints" id={hintsId}>
         <div class="section-header">
-          <h2>ヒント</h2>
+          <h2 class="article-section-heading" id={hintsId + '-heading'}>ヒント</h2>
         </div>
         <ul>
           {#each hints as hint}
-            <li tabindex="-1">
+            <li>
               {@html formatText(hint.text)}
             </li>
           {/each}
         </ul>
       </section>
+    {:else}
+      <h2 class="sr-only" id="solve-heading">答え合わせ</h2>
     {/if}
-  {/if}
 
-  <nav class="to-answer">
-    <a class="action-button primary" href={answerPath}>
-      正解ページへ進む
-      <span class="sr-only">次のページへ</span>
-      <span aria-hidden="true">→</span>
-    </a>
-  </nav>
+    <nav class="to-answer">
+      <a class="action-button primary" href={answerPath}>
+        正解ページへ進む
+        <span class="sr-only">次のページへ</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </nav>
+  </section>
 
-  <!-- 記事下: 関連記事上の広告 -->
-  <AdSense slot="1724332823" />
+  <!-- 誤クリック対策: ボタンと後続の広告の間に余白を確保 -->
+  <div class="cta-ad-spacer" aria-hidden="true"></div>
 
-  <SnsFollowCard />
+  <div class="ad-buffer">
+    <AdSense slot="3921249196" showLabel />
+  </div>
+
+  <!-- 記事下: 関連記事上の広告（前後に余白を確保してボタンと密着させない） -->
+  <div class="ad-buffer">
+    <AdSense slot="1724332823" />
+  </div>
 
   {#if hasRelated}
     <RelatedQuizSection quizzes={relatedQuizzes} />
@@ -302,17 +356,17 @@
 
   {#if categoryUrl}
     <nav class="category-nav">
-      <a class="action-button secondary" href={categoryUrl}>
+      <a class="category-link" href={categoryUrl}>
         {category.title}の問題一覧へ
         <span aria-hidden="true">→</span>
       </a>
     </nav>
   {/if}
-</main>
+</article>
 
 <style>
   .quiz-detail {
-    max-width: 820px;
+    max-width: 762px;
     margin: 24px auto 48px;
     padding: 0 16px 32px;
     display: flex;
@@ -322,80 +376,47 @@
   }
 
   .quiz-header {
-    text-align: center;
-    background: linear-gradient(135deg, rgba(255, 241, 204, 0.7), rgba(255, 255, 255, 0.9));
-    border-radius: 24px;
-    padding: 28px 24px 32px;
-    box-shadow: 0 18px 45px rgba(255, 193, 7, 0.18);
-    border: 1px solid rgba(250, 204, 21, 0.35);
-    backdrop-filter: blur(4px);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .quiz-meta-row {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
+    padding: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .category-chip {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.3rem;
-    padding: 0.3rem 1rem;
-    border-radius: 999px;
-    background: linear-gradient(135deg, rgba(253, 224, 71, 0.6), rgba(251, 191, 36, 0.5));
-    border: 1.5px solid rgba(245, 158, 11, 0.5);
-    color: #78350f;
-    font-weight: 800;
-    font-size: 0.88rem;
-    text-decoration: none;
-    min-height: 34px;
-    letter-spacing: 0.02em;
-    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.18);
-    transition: background 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  .category-chip::before {
-    content: '#';
-    opacity: 0.7;
-    font-weight: 900;
-  }
-
-  .category-chip:hover,
-  .category-chip:focus-visible {
-    background: linear-gradient(135deg, rgba(251, 191, 36, 0.75), rgba(245, 158, 11, 0.65));
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
-    outline: none;
+    min-height: 44px;
+    color: #884000;
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-underline-offset: 0.2em;
   }
 
   .quiz-title {
-    font-size: clamp(1.8rem, 4vw, 2.4rem);
-    line-height: 1.4;
-    margin: 0;
-    color: #78350f;
-    font-weight: 800;
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    line-height: 1.45;
+    margin: 4px 0 8px;
+    overflow-wrap: anywhere;
   }
 
   .quiz-date {
     margin: 0;
-    color: #92400e;
-    font-weight: 600;
-    font-size: 0.95rem;
+    color: #555f6e;
+    font-size: 0.9rem;
+  }
+
+  /* 画像のすぐ下の広告枠。文字やボタンと密着させない */
+  .image-ad {
+    padding-block: 24px;
+  }
+
+  .problem-image + .image-ad {
+    /* ページの gap（最小20px）と合わせ、画像から48px以上空ける */
+    padding-top: 28px;
   }
 
   .problem-image {
-    margin: 0 auto;
-    text-align: center;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 249, 232, 0.9));
-    padding: 18px;
-    border-radius: 24px;
-    box-shadow: 0 12px 32px rgba(251, 191, 36, 0.22);
-    border: 1px solid rgba(253, 224, 71, 0.45);
+    margin-inline: auto;
+    width: 100%;
   }
 
   .problem-image picture,
@@ -403,31 +424,14 @@
     display: block;
     width: 100%;
     height: auto;
-    border-radius: 18px;
-    box-shadow: 0 10px 25px rgba(249, 115, 22, 0.16);
   }
 
   .problem-image picture {
     overflow: hidden;
   }
 
-  .content-card {
-    background: var(--white);
-    border-radius: 24px;
-    padding: 28px 24px;
-    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
-    border: 1px solid rgba(248, 196, 113, 0.32);
-  }
-
   .section-header {
     margin-bottom: 16px;
-  }
-
-  .section-header h2 {
-    font-size: 1.25rem;
-    color: #92400e;
-    font-weight: 700;
-    margin: 0;
   }
 
   .section-body :global(p) {
@@ -443,22 +447,66 @@
   /* 広告がまだ表示されていない（読み込み中／未配信）枠が
      上下それぞれの flex gap を確保して二重の余白になるのを防ぐ（トルツメ）。
      高さ予約済み（.ad-reserved）の枠は常にスペースを確保するため対象外 */
-  .quiz-detail :global(.adsense-container:not(.revealed):not(.ad-reserved)) {
+  .quiz-detail > :global(.adsense-container:not(.revealed):not(.ad-reserved)) {
     margin-top: -24px;
   }
 
-  .hints-toggle,
+  .cta-ad-spacer {
+    min-height: 48px;
+    border-top: 1px solid #dce0e5;
+  }
+
+  /* 行やボタンの近くの広告枠。上下に余白を確保し、未表示時の負マージン（トルツメ）も
+     適用しない（表示後に広告がボタンへ寄るのを防ぐ）。未配信なら枠ごと畳む */
+  .ad-buffer {
+    padding-block: 24px;
+  }
+
+  .ad-buffer:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])),
+  .ad-buffer:has(:global(.adsense-container.ad-collapsed)),
+  .image-ad:has(:global(ins.adsbygoogle[data-ad-status='unfilled'])),
+  .image-ad:has(:global(.adsense-container.ad-collapsed)) {
+    display: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  /* カテゴリ一覧ボタンは直前の広告・関連記事と密着させない */
+  .category-nav {
+    margin-top: 24px;
+  }
+
+  .category-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: #884000;
+    font-weight: 700;
+    text-underline-offset: 0.2em;
+  }
+
+  .solve {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+  }
+
+  .hints {
+    border-bottom: 1px solid #dce0e5;
+    padding-bottom: 16px;
+  }
+
   .to-answer,
   .category-nav {
     display: flex;
     justify-content: center;
   }
 
-  .hints-toggle .action-button,
-  .to-answer .action-button,
-  .category-nav .action-button {
+  .to-answer .action-button {
     width: 100%;
   }
+
 
   .action-button {
     display: inline-flex;
@@ -474,23 +522,12 @@
     font-size: 1.05rem;
     background: linear-gradient(135deg, #facc15, #f97316);
     color: #78350f;
-    box-shadow: 0 18px 32px rgba(249, 115, 22, 0.28);
-    transition:
-      transform 0.2s ease,
-      box-shadow 0.2s ease,
-      filter 0.2s ease;
+    transition: filter 0.2s ease;
     min-height: 48px;
   }
 
   .action-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 22px 36px rgba(234, 88, 12, 0.32);
     filter: brightness(1.03);
-  }
-
-  .action-button:active {
-    transform: translateY(0);
-    box-shadow: 0 12px 24px rgba(234, 88, 12, 0.24);
   }
 
   .action-button span[aria-hidden='true'] {
@@ -500,23 +537,6 @@
   .primary {
     background: linear-gradient(135deg, #facc15, #f97316);
     color: #78350f;
-  }
-
-  .secondary {
-    background: linear-gradient(135deg, #fef3c7, #fde68a);
-    color: #92400e;
-    box-shadow: 0 16px 30px rgba(250, 204, 21, 0.22);
-  }
-
-  .hint-button {
-    background: linear-gradient(135deg, #fde68a, #fcd34d);
-    color: #92400e;
-    padding-inline: 2rem;
-    box-shadow: 0 16px 28px rgba(250, 204, 21, 0.26);
-  }
-
-  .hint-button:hover {
-    box-shadow: 0 20px 32px rgba(234, 179, 8, 0.3);
   }
 
   /* 【修正】リストマーカーを消してスタイル調整 */
@@ -560,27 +580,13 @@
       gap: 20px;
     }
 
-    .quiz-detail :global(.adsense-container:not(.revealed):not(.ad-reserved)) {
+    .quiz-detail > :global(.adsense-container:not(.revealed):not(.ad-reserved)) {
       margin-top: -20px;
-    }
-
-    .quiz-header {
-      padding: 24px 18px 28px;
-    }
-
-    .content-card {
-      padding: 24px 18px;
     }
 
     .action-button {
       width: 100%;
       padding-inline: 1.8rem;
-    }
-
-    .hints-toggle .action-button,
-    .to-answer .action-button,
-    .category-nav .action-button {
-      width: 100%;
     }
 
     .section-header {

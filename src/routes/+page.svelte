@@ -1,229 +1,131 @@
 <script>
-  import SectionIcon from '$lib/components/SectionIcon.svelte';
-  import ArticleCard from '$lib/components/ArticleCard.svelte';
-  import ArticleGrid from '$lib/components/ArticleGrid.svelte';
-  import Pagination from '$lib/components/Pagination.svelte';
+  import CategoryBrowse from '$lib/components/CategoryBrowse.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
   import ArticleFeed from '$lib/components/ArticleFeed.svelte';
 
   export let data;
 
-  let newestQuizzes = [];
-  let categorySections = [];
-  let pagination = null;
-  let pageSize = 12;
-  let hasNewest = false;
+  const LEVEL_BLOCKS = [
+    { key: 'beginner', name: '初級', stars: '★' },
+    { key: 'intermediate', name: '中級', stars: '★★' },
+    { key: 'advanced', name: '上級', stars: '★★★' },
+  ];
 
-  $: categorySections = Array.isArray(data?.categories)
-    ? data.categories.filter(
-        (section) => Array.isArray(section?.quizzes) && section.quizzes.length > 0
-      )
-    : [];
+  const toList = (value) => (Array.isArray(value) ? value : []);
 
-  $: pagination = data?.pagination ?? null;
-
-  // サーバー側ページングを尊重。未設定時は12件を既定値に。
-  $: pageSize = (() => {
-    const candidate = Number(pagination?.pageSize);
-    if (!Number.isFinite(candidate)) return 12;
-    const normalized = Math.max(1, Math.trunc(candidate));
-    return normalized;
-  })();
-
-  // data.newestは「現在ページ分」を受け取り表示（クライアント側でのsliceはしない）
-  $: newestQuizzes = Array.isArray(data?.newest) ? data.newest : [];
-  $: hasNewest = newestQuizzes.length > 0;
+  $: recommendedQuizzes = toList(data?.recommended);
+  $: newestQuizzes = toList(data?.newest);
+  $: levelBlocks = LEVEL_BLOCKS.map((block) => ({
+    ...block,
+    quizzes: toList(data?.levels?.[block.key]),
+  })).filter((block) => block.quizzes.length > 0);
 </script>
 
 <div class="home-page">
-  <!-- TOPページ: 新着クイズ上の広告 -->
+  <!-- TOPページ: 先頭の広告 -->
   <AdSense slot="5756190566" />
 
-  {#if hasNewest}
-    <section class="home-section" aria-labelledby="newest-heading" id="newest-quizzes">
-      <h2 class="section-title" id="newest-heading">新着クイズ</h2>
-      <ArticleFeed quizzes={newestQuizzes} priorityFirst />
+  <CategoryBrowse>
+    {#if recommendedQuizzes.length}
+      <section class="home-section" aria-labelledby="recommend-heading" id="today-recommend">
+        <div class="section-heading-row">
+          <h2 class="article-section-heading" id="recommend-heading">本日のおすすめ5問</h2>
+          <span class="section-label">毎日更新</span>
+        </div>
+        <p class="section-lead">今日のクイズから5問を選びました。気になる問題からどうぞ。</p>
+        <ArticleFeed quizzes={recommendedQuizzes} priorityFirst />
+      </section>
 
+      <!-- 広告枠1: おすすめ5問 と 難易度で選ぶ の間 -->
+      <div class="corner-ad"><AdSense slot="5428887502" /></div>
+    {/if}
 
-      {#if pagination?.totalPages > 1}
-        <Pagination
-          basePath={pagination?.basePath ?? '/'}
-          currentPage={pagination?.currentPage ?? 1}
-          totalPages={pagination?.totalPages ?? 1}
-          totalCount={pagination?.totalCount ?? newestQuizzes.length}
-          {pageSize}
-        />
-      {/if}
-    </section>
-  {/if}
+    {#if levelBlocks.length}
+      <section class="home-section" aria-labelledby="levels-heading" id="levels">
+        <div class="section-heading-row">
+          <h2 class="article-section-heading" id="levels-heading">難易度で選ぶ</h2>
+          <span class="section-label">初級・中級・上級</span>
+        </div>
+        <div class="levels__grid">
+          {#each levelBlocks as block (block.key)}
+            <section
+              class="level-block level-block--{block.key}"
+              aria-labelledby="level-{block.key}"
+            >
+              <div class="level-block__head">
+                <h3 class="level-block__name" id="level-{block.key}">{block.name}</h3>
+                <span class="level-block__stars" aria-hidden="true">{block.stars}</span>
+              </div>
+              <ArticleFeed quizzes={block.quizzes} />
+            </section>
+          {/each}
+        </div>
+      </section>
 
-  {#if categorySections.length}
-    <section class="home-section" aria-labelledby="category-heading">
-      <header class="section-header">
-        <h2 id="category-heading">
-          <SectionIcon name="home-icon" className="section-icon" /> カテゴリ別クイズ
-        </h2>
-        <p>得意なジャンルを選んで、レベルに合わせて問題を探しましょう。</p>
-      </header>
+      <!-- 広告枠2: 難易度で選ぶ と 新着 の間 -->
+      <div class="corner-ad"><AdSense slot="3921249196" /></div>
+    {/if}
 
-      <div class="category-grid">
-        {#each categorySections as section (section.slug)}
-          <article class="category-card">
-            <header class="category-card__header">
-              <h3>{section.title}</h3>
-              <p>{section.overview}</p>
-              <p class="category-card__count">公開中 {section.quizCount}問</p>
-            </header>
+    {#if newestQuizzes.length}
+      <section class="home-section" aria-labelledby="newest-heading" id="newest-quizzes">
+        <h2 class="article-section-heading" id="newest-heading">新着記事</h2>
+        <ArticleFeed quizzes={newestQuizzes} />
+      </section>
+    {/if}
 
-            <ArticleGrid minWidth={200} gap={16}>
-              {#each section.quizzes.slice(0, 3) as quiz (quiz.slug)}
-                <ArticleCard {quiz} />
-              {/each}
-            </ArticleGrid>
+    <!-- 広告枠3: 新着 と 下部ボタンの間 -->
+    <div class="corner-ad"><AdSense slot="1724332823" /></div>
 
-            <div class="category-card__footer">
-              <a class="category-link" href={`/category/${section.slug}`}
-                >カテゴリのクイズをもっと見る</a
-              >
-            </div>
-          </article>
-        {/each}
-      </div>
-    </section>
-  {/if}
+    <div class="category-more">
+      <a class="category-more__btn category-more__btn--primary" href="/articles">全記事一覧へ</a>
+      <a class="category-more__btn" href="/categories">カテゴリー一覧を見る</a>
+    </div>
+  </CategoryBrowse>
 </div>
 
 <style>
-  .home-section {
-    /* margin-bottom は不要: 親 .home-page の gap: 3rem がセクション間余白を管理 */
-    display: grid;
-    gap: 1.5rem;
-  }
-
-  .section-title {
-    font-size: clamp(1.8rem, 3vw, 2.2rem);
-    font-weight: 700;
-    color: #2d3436;
-    padding-bottom: 0.6rem;
-    border-bottom: 3px solid rgba(255, 193, 7, 0.65);
-    margin: 0;
-  }
-
-  .section-header {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  .section-header h2 {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: clamp(1.6rem, 2.8vw, 2rem);
-    font-weight: 700;
-    color: #2d3436;
-    margin: 0;
-  }
-
-  .section-header p {
-    margin: 0;
-    color: #555d65;
-    line-height: 1.7;
-    font-size: 0.95rem;
-  }
-
   .home-page {
+    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    gap: 24px;
+    overflow-x: clip;
+  }
+
+  /* 初級・中級・上級：PC・スマホとも現行の記事カードのまま、縦に3ブロック */
+  .levels__grid {
+    display: grid;
+    gap: 16px;
+  }
+
+  .level-block__head {
     display: flex;
-    flex-direction: column;
-    gap: 3rem;
-    overflow-x: clip; /* フルブリード広告のはみ出しを許容 */
-  }
-
-  :global(.section-icon) {
-    width: 28px;
-    height: 28px;
-  }
-
-  .category-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 1.5rem;
-  }
-
-  .category-card {
-    background: #ffffff;
-    border-radius: 24px;
-    padding: 1.75rem;
-    display: grid;
-    gap: 1.25rem;
-    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
-    border: 1px solid rgba(248, 196, 113, 0.28);
-  }
-
-  .category-card__header {
-    display: grid;
-    gap: 0.5rem;
-  }
-
-  .category-card__header h3 {
-    margin: 0;
-    font-size: 1.4rem;
-    color: #78350f;
-    font-weight: 700;
-  }
-
-  .category-card__header p {
-    margin: 0;
-    color: #92400e;
-    line-height: 1.6;
-  }
-
-  .category-card__count {
-    font-size: 0.95rem;
-    font-weight: 700;
-    color: #b45309;
-  }
-
-  .category-card__footer {
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .category-link {
-    text-decoration: none;
-    font-weight: 700;
-    color: #92400e;
-    display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.6rem 1.2rem;
-    border-radius: 999px;
-    background: rgba(254, 243, 199, 0.8);
-    box-shadow: 0 10px 20px rgba(249, 115, 22, 0.16);
+    gap: 8px;
+    padding: 4px 0 6px;
+    border-bottom: 2px solid #f3d9a4;
   }
 
-  .category-link::after {
-    content: '→';
-    font-size: 1.1rem;
+  .level-block__name {
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.4;
   }
 
-  .category-link:hover,
-  .category-link:focus-visible {
-    background: rgba(254, 215, 170, 0.9);
+  .level-block__stars {
+    color: #ed9200;
+    font-size: 0.8125rem;
+    letter-spacing: 1px;
   }
 
-  @media (max-width: 768px) {
-    .category-grid {
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    }
+  .level-block--beginner .level-block__head {
+    border-bottom-color: #f6dfa8;
   }
 
-  @media (max-width: 520px) {
-    .section-title {
-      font-size: 1.6rem;
-    }
+  .level-block--intermediate .level-block__head {
+    border-bottom-color: #f3c377;
+  }
 
-    .category-grid {
-      grid-template-columns: 1fr;
-    }
+  .level-block--advanced .level-block__head {
+    border-bottom-color: #e9a25a;
   }
 </style>
