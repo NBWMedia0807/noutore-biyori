@@ -77,6 +77,8 @@
   };
 
   onMount(() => {
+    // 試験 Worker だけ: ?gfav=show
+    if (window.location.search.includes('gfav=show')) storage()?.removeItem('noutore:google-favorite');
     if (isGoogleFavoriteHidden(storage())) return;
     if (host?.shadowRoot || !('IntersectionObserver' in window)) {
       showButton();
