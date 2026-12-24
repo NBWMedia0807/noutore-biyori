@@ -24,6 +24,7 @@
   export let spaced = false;
 
   let box;
+  let frame;
   let slot;
   let observer;
   let fallbackTimer;
@@ -39,15 +40,15 @@
     }
   };
 
-  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=show は見本2、a は低くした形、b は横長の形。
+  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=a は低くした形、b は横長の形。
   // 押した記録も消す。gfw=数字 は、その幅のスマホでの枠の幅を確かめるため。
-  let variant = 'show';
+  let variant = 'a';
   let trialWidth = '';
   const readTrial = () => {
     const params = new URL(window.location.href).searchParams;
     const value = params.get('gfav');
     if (!['show', 'a', 'b'].includes(value)) return;
-    variant = value;
+    variant = value === 'b' ? 'b' : 'a';
     trialWidth = params.get('gfw') ?? '';
     storage()?.removeItem('noutore:google-favorite');
   };
@@ -121,7 +122,7 @@
 
   const handleDismiss = () => {
     // 高さを残す。下の広告やボタンが指の位置へ動いてきて押し間違えるのを防ぐ
-    keepHeight = box?.offsetHeight ?? 0;
+    keepHeight = frame?.offsetHeight ?? 0;
     dismissed = true;
     rememberGoogleFavorite(storage(), 'dismissed');
     sendEvent('google_favorite_dismiss', { source });
@@ -136,35 +137,38 @@
 <aside
   class="google-favorite google-anno-skip"
   class:spaced
-  class:compact={variant === 'a'}
-  class:banner={variant === 'b'}
   aria-label="Googleのお気に入りに追加"
   bind:this={box}
-  style={[dismissed && `min-height:${keepHeight}px`, trialWidth && `width:${Number(trialWidth)}px`]
-    .filter(Boolean)
-    .join(';') || null}
+  style={trialWidth ? `width:${Number(trialWidth)}px` : null}
 >
-  {#if dismissed}
-    <p class="note" role="status">今後は表示しません。</p>
-  {:else}
-    {#if variant === 'b'}
-      <p class="lead"><span>Googleで</span><span>脳トレ日和を</span></p>
+  <div
+    class="frame"
+    class:banner={variant === 'b'}
+    bind:this={frame}
+    style={dismissed ? `min-height:${keepHeight}px` : null}
+  >
+    {#if dismissed}
+      <p class="note" role="status">今後は表示しません。</p>
     {:else}
-      <p class="lead">Googleで脳トレ日和をお気に入りに</p>
+      {#if variant === 'b'}
+        <p class="lead"><span>Googleで</span><span>脳トレ日和を</span></p>
+      {:else}
+        <p class="lead">Googleで脳トレ日和をお気に入りに</p>
+      {/if}
+      {#if useLink}
+        <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
+          お気に入りに追加
+        </a>
+      {:else}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="button" bind:this={slot} on:click={handleSlotClick}></div>
+      {/if}
     {/if}
-    {#if variant === 'show'}
-      <p class="note">新しい問題を見つけやすくなります。</p>
-    {/if}
-    {#if useLink}
-      <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
-        お気に入りに追加
-      </a>
-    {:else}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="button" bind:this={slot} on:click={handleSlotClick}></div>
-    {/if}
-    <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
-  {/if}
+  </div>
+  <!-- 押したあとも場所は残す（下の広告やボタンが指の位置へ動いてこないように） -->
+  <button type="button" class="dismiss" class:gone={dismissed} on:click={handleDismiss}>
+    今後表示しない
+  </button>
 </aside>
 
 <style>
@@ -176,27 +180,34 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
     width: 100%;
     margin-block: 12px;
-    padding: 20px 16px 8px;
-    border: 1px solid #f0c36d;
-    border-radius: 8px;
-    background: #fffaf0;
-    text-align: center;
   }
 
   .spaced {
     margin-top: 52px;
   }
 
+  .frame {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px 12px 12px;
+    border: 1px solid #f0c36d;
+    border-radius: 8px;
+    background: #fffaf0;
+    text-align: center;
+  }
+
   .lead {
     margin: 0;
     color: #884000;
-    font-size: 1.05rem;
+    font-size: 0.95rem;
     font-weight: 700;
-    line-height: 1.6;
+    line-height: 1.5;
   }
 
   .note {
@@ -207,75 +218,48 @@
   }
 
   /* 公式ボタンの場所を先に空けておき、描かれた時に下がずれないようにする */
-  .button {
+  .button,
+  .link {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 48px;
-    margin-top: 14px;
+    min-height: 44px;
+    margin-top: 6px;
   }
 
-  /* 形と色は変えず、押しやすい高さ（48px）まで全体を大きくするだけ */
+  /* 形と色は変えず、押しやすい高さ（44px）まで全体を大きくするだけ */
   .button :global([google-favorites-btn]) {
-    zoom: 1.2;
+    zoom: 1.1;
   }
 
   .link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 48px;
-    margin-top: 14px;
     color: #884000;
     font-weight: 700;
     text-underline-offset: 0.2em;
   }
 
   .dismiss {
-    min-height: 44px;
-    margin-top: 6px;
+    min-height: 32px;
     padding: 0 16px;
     border: 0;
     background: none;
     color: #555f6e;
     font: inherit;
-    font-size: 0.85rem;
+    font-size: 0.75rem;
     text-decoration: underline;
     text-underline-offset: 0.2em;
     cursor: pointer;
   }
 
-  /* 案A: 見本2のまま低くする */
-  .compact {
-    padding: 10px 12px 2px;
-  }
-
-  .compact .lead {
-    font-size: 0.95rem;
-    line-height: 1.5;
-  }
-
-  .compact .button,
-  .compact .link {
-    min-height: 44px;
-    margin-top: 6px;
-  }
-
-  .compact .button :global([google-favorites-btn]) {
-    zoom: 1.1;
-  }
-
-  .compact .dismiss,
-  .banner .dismiss {
-    min-height: 32px;
-    margin-top: 2px;
-    font-size: 0.75rem;
+  .gone {
+    visibility: hidden;
   }
 
   /* 案B: 左に短い文、右に公式ボタンの横長 */
   .banner {
     flex-flow: row wrap;
     column-gap: 14px;
-    padding: 10px 10px 0;
+    padding: 10px;
   }
 
   .banner .lead {
@@ -296,9 +280,5 @@
 
   .banner .button :global([google-favorites-btn]) {
     zoom: 1;
-  }
-
-  .banner .dismiss {
-    flex-basis: 100%;
   }
 </style>
