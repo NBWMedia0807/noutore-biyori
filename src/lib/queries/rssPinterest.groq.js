@@ -14,7 +14,7 @@ const IS_MATCHSTICK = `string::startsWith(slug.current, "matchstick-quiz/")`;
 
 export const RSS_PINTEREST_QUERY = /* groq */ `
 *[
-  _type == "quiz" &&
+  _type == "quiz" && coalesce(quizType, "") != "daily7" &&
   defined(slug.current) &&
   !(_id in path("drafts.**")) &&
   ${PUBLISHED_DATETIME_FIELD} <= now() &&

@@ -62,8 +62,15 @@ export const QUIZ_PUBLISHED_FILTER =
  * 外部配信フィード（SmartNews / Merkystyle / TRILL）向けの最も厳しいゲート。
  * 公開判定＋非公開化除外に加えて、本文の生成バグ記事も落とす。
  */
+/**
+ * 今日の厳選7問（quizType "daily7"）は外部フィードに出さない（NOBU 2026-12-24
+ * 「外部プラットフォームには配信したくない」）。サイト内・検索・サイトマップには出す。
+ */
+export const EXCLUDE_DAILY7_FILTER = /* groq */ `coalesce(quizType, "") != "daily7"`;
+
 export const QUIZ_FEED_SAFE_FILTER = `${QUIZ_PUBLISHED_FILTER}
-  && ${EXCLUDE_NULL_TEXT_FILTER}`;
+  && ${EXCLUDE_NULL_TEXT_FILTER}
+  && ${EXCLUDE_DAILY7_FILTER}`;
 
 /**
  * スラッグから「存在するが非公開化されている」記事を引くクエリ。
