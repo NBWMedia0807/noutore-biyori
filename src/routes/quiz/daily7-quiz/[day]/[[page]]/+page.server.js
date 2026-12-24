@@ -11,6 +11,7 @@ import { QUIZ_PUBLISHED_FILTER } from '$lib/queries/quizVisibility.js';
 import { fetchRelatedQuizzes } from '$lib/server/related-quizzes.js';
 import { createPageSeo, portableTextToPlain } from '$lib/seo.js';
 import { SITE } from '$lib/config/site.js';
+import { toProxiedSanityImageUrl } from '$lib/utils/imageProxy.js';
 
 export const prerender = false;
 
@@ -50,7 +51,9 @@ const dateLabel = (iso) => {
   const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
   return `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${WEEKDAYS[d.getUTCDay()]}）`;
 };
-const img = (url) => (url ? `${url}?w=960&fm=jpg&q=80` : null);
+// 画像はふだんの問題ページと同じく、サイトの画像中継（noutorebiyori.com/img/…、Cloudflare に保存）を通し、
+// 端末に合う形式（WebP など）で出す。12/24 NOBU「正解を見るボタンを押した時の画像の読み込みが遅い！」
+const img = (url, w = 960) => (url ? toProxiedSanityImageUrl(`${url}?w=${w}&q=80&auto=format`, 'on') : null);
 
 export const load = async ({ params, setHeaders, url }) => {
   const page = params.page ? Number(params.page) : 1;
@@ -107,7 +110,7 @@ export const load = async ({ params, setHeaders, url }) => {
     categoryTitle: doc.category?.title ?? '今日の厳選7問',
     categoryUrl: doc.category?.slug ? `/category/${doc.category.slug}` : null,
     dateLabel: dateLabel(doc.publishedAt),
-    thumbUrl: doc.thumb?.url ? `${doc.thumb.url}?w=1280&fm=jpg&q=85` : null,
+    thumbUrl: doc.thumb?.url ? toProxiedSanityImageUrl(`${doc.thumb.url}?w=1280&q=85&auto=format`, 'on') : null,
     questions: page === 1 ? all.slice(0, 3) : all.slice(3),
     related: Array.isArray(related) ? related : [],
     breadcrumbs,
