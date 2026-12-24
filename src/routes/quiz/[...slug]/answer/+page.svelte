@@ -3,7 +3,6 @@
   import { resolvePublishedDate, formatPublishedDateLabel } from '$lib/utils/publishedDate.js';
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
-  import GoogleFavorite from '$lib/components/GoogleFavorite.svelte';
   import { createSanityImageSet } from '$lib/utils/images.js';
   import { sendEvent } from '$lib/ga';
   import { quizHref } from '$lib/utils/quizLinks.js';
@@ -132,8 +131,6 @@
   {/if}
 
   <p class="answer-note">※複数の正解を持つ場合もございます。あくまでも一例のご紹介に留まることを、ご了承ください。</p>
-
-  <GoogleFavorite source="answer_page" />
 
   {#if nextChallenge}
     <section class="next-challenge">
