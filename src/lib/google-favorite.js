@@ -16,9 +16,6 @@ export const GOOGLE_FAVORITE_KEY = 'noutore:google-favorite';
 /** <html> にこのクラスがある間は案内を出さない。 */
 export const GOOGLE_FAVORITE_HIDDEN_CLASS = 'google-favorite-hidden';
 
-/** 本文が描かれる前に <head> で動かす。押した人・断った人に一瞬出てから消える、を防ぐ。 */
-export const GOOGLE_FAVORITE_HEAD_SCRIPT = `try{if(localStorage.getItem('${GOOGLE_FAVORITE_KEY}'))document.documentElement.classList.add('${GOOGLE_FAVORITE_HIDDEN_CLASS}')}catch(e){}`;
-
 /** @param {{ getItem: (key: string) => string | null } | undefined} storage */
 export const isGoogleFavoriteHidden = (storage) => {
   try {

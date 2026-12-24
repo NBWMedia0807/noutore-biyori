@@ -2,10 +2,6 @@
   // 公式ボタンの入れ物はサイト内で1つだけ作り、ページを移っても使い回す。
   // publisher.js は読み込んだ時にしか描かないので、作り直すと次のページで空になるため。
   let host = null;
-
-  // 自動広告が枠の中に入らないか本番で確かめる間だけ true。読者には何も出さず、
-  // アドレスに ?gfav=check を付けた時だけ出す。確かめたら、この切り替えごと消す。
-  const CHECK_ONLY = true;
 </script>
 
 <script>
@@ -18,7 +14,6 @@
   import { afterNavigate } from '$app/navigation';
   import GoogleFavoriteContent from '$lib/components/GoogleFavoriteContent.svelte';
   import {
-    GOOGLE_FAVORITE_HEAD_SCRIPT,
     GOOGLE_FAVORITE_HIDDEN_CLASS,
     GOOGLE_FAVORITE_SCRIPT,
     isGoogleFavoriteHidden
@@ -33,7 +28,7 @@
   let content;
   let observer;
   let keepHeight = 0;
-  let show = !CHECK_ONLY;
+  let show = false;
 
   const storage = () => {
     try {
@@ -45,7 +40,6 @@
 
   // 押した・断ったあとは、次に開いたページから出さない
   afterNavigate(() => {
-    if (CHECK_ONLY) return;
     document.documentElement.classList.toggle(
       GOOGLE_FAVORITE_HIDDEN_CLASS,
       isGoogleFavoriteHidden(storage())
@@ -95,7 +89,7 @@
   const showContent = () => {
     if (!box || content) return;
     content = mount(GoogleFavoriteContent, {
-      target: box.shadowRoot ?? box.attachShadow({ mode: 'open' }),
+      target: box.shadowRoot,
       props: {
         source,
         storage: storage(),
@@ -107,14 +101,13 @@
   };
 
   onMount(async () => {
-    if (CHECK_ONLY) {
-      if (new URLSearchParams(window.location.search).get('gfav') !== 'check') return;
-      show = true;
-      await tick();
-      document.documentElement.classList.remove(GOOGLE_FAVORITE_HIDDEN_CLASS);
-    } else if (isGoogleFavoriteHidden(storage())) {
-      return;
-    }
+    if (isGoogleFavoriteHidden(storage())) return;
+    // 枠はサーバーの HTML には入れず、作ってすぐ shadow DOM にする。空の枠のまま置いておくと、
+    // その間に自動広告が中へ差し込まれるおそれがあるため
+    show = true;
+    await tick();
+    if (!box) return;
+    box.attachShadow({ mode: 'open' });
     if (host?.shadowRoot || !('IntersectionObserver' in window)) {
       showContent();
       return;
@@ -136,10 +129,6 @@
     if (content) unmount(content);
   });
 </script>
-
-<svelte:head>
-  {@html `<script>${GOOGLE_FAVORITE_HEAD_SCRIPT}</script>`}
-</svelte:head>
 
 {#if show}
   <!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
