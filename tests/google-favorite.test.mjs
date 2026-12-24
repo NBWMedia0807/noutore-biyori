@@ -69,6 +69,12 @@ test('is placed on answer pages and daily7 page 2, not on problem pages', () => 
   assert.ok(daily7.indexOf('<GoogleFavorite ') < daily7.indexOf('class="cta-ad-spacer"'));
 
   assert.doesNotMatch(read('lib/components/QuizDetailPage.svelte'), /GoogleFavorite/);
-  // 自動広告の文中リンクを枠の中に入れさせない
-  assert.match(read('lib/components/GoogleFavorite.svelte'), /class="google-favorite google-anno-skip"/);
+});
+
+test('keeps auto ads out of the box', () => {
+  const box = read('lib/components/GoogleFavorite.svelte');
+  // 文中リンク（ad intents）は class で、自動広告は中身を shadow DOM に入れて防ぐ
+  assert.match(box, /class="google-favorite google-anno-skip"/);
+  assert.match(box, /attachShadow\(/);
+  assert.match(box, /<aside[^]*?><\/aside>/);
 });

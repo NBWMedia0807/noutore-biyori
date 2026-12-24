@@ -2,20 +2,26 @@
   // 公式ボタンの入れ物はサイト内で1つだけ作り、ページを移っても使い回す。
   // publisher.js は読み込んだ時にしか描かないので、作り直すと次のページで空になるため。
   let host = null;
+
+  // 自動広告が枠の中に入らないか本番で確かめる間だけ true。読者には何も出さず、
+  // アドレスに ?gfav=check を付けた時だけ出す。確かめたら、この切り替えごと消す。
+  const CHECK_ONLY = true;
 </script>
 
 <script>
   // 正解ページの解説の下と、厳選7問の第7問のあとに置く。問題ページには置かない（NOBU 12/25）。
-  import { onDestroy, onMount } from 'svelte';
+  //
+  // 中身は shadow DOM に入れる。ふつうに置くと、AdSense の自動広告が「お知らせ」の見出しと
+  // 案内文の間に差し込まれ、広告がお知らせに見えるため（12/25 の本番で2ページとも起きた）。
+  // google-anno-skip は文中リンク（ad intents）だけの指定で、自動広告は止められない。
+  import { mount, onDestroy, onMount, tick, unmount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
-  import { sendEvent } from '$lib/ga';
+  import GoogleFavoriteContent from '$lib/components/GoogleFavoriteContent.svelte';
   import {
     GOOGLE_FAVORITE_HEAD_SCRIPT,
     GOOGLE_FAVORITE_HIDDEN_CLASS,
     GOOGLE_FAVORITE_SCRIPT,
-    GOOGLE_FAVORITE_URL,
-    isGoogleFavoriteHidden,
-    rememberGoogleFavorite
+    isGoogleFavoriteHidden
   } from '$lib/google-favorite.js';
 
   /** 計測用の置き場所の名前 */
@@ -24,12 +30,10 @@
   export let spaced = false;
 
   let box;
-  let slot;
+  let content;
   let observer;
-  let fallbackTimer;
-  let dismissed = false;
-  let useLink = false;
   let keepHeight = 0;
+  let show = !CHECK_ONLY;
 
   const storage = () => {
     try {
@@ -41,41 +45,78 @@
 
   // 押した・断ったあとは、次に開いたページから出さない
   afterNavigate(() => {
-    dismissed = false;
+    if (CHECK_ONLY) return;
     document.documentElement.classList.toggle(
       GOOGLE_FAVORITE_HIDDEN_CLASS,
       isGoogleFavoriteHidden(storage())
     );
   });
 
-  const loadScript = () => {
+  const loadScript = (onFail) => {
     document.querySelector(`script[src="${GOOGLE_FAVORITE_SCRIPT}"]`)?.remove();
     const script = document.createElement('script');
     script.async = true;
     script.src = GOOGLE_FAVORITE_SCRIPT;
-    script.onerror = () => (useLink = true);
+    script.onerror = onFail;
     document.head.appendChild(script);
   };
 
-  const showButton = () => {
-    if (!slot) return;
+  const placeButton = (target, onFail) => {
     if (!host) {
       host = document.createElement('div');
       host.setAttribute('google-favorites-btn', '');
       host.setAttribute('data-lang', 'ja');
       host.setAttribute('data-theme', 'light');
     }
-    slot.appendChild(host);
-    if (host.shadowRoot) return;
-    loadScript();
-    // アプリ内ブラウザなどで描かれない時は、ふつうのリンクに替える
-    fallbackTimer = setTimeout(() => (useLink = !host.shadowRoot), 6000);
+    if (host.shadowRoot) {
+      target.appendChild(host);
+      return undefined;
+    }
+    // publisher.js は shadow DOM の中を探さないので、描かれるまでは外に置いて slot で見せ、
+    // 描かれたら中へ移す
+    target.appendChild(document.createElement('slot'));
+    box.appendChild(host);
+    loadScript(onFail);
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (host.shadowRoot) {
+        clearInterval(timer);
+        target.replaceChildren(host);
+      } else if (Date.now() - started > 6000) {
+        // アプリ内ブラウザなどで描かれない時は、ふつうのリンクに替える
+        clearInterval(timer);
+        host.remove();
+        onFail();
+      }
+    }, 100);
+    return () => clearInterval(timer);
   };
 
-  onMount(() => {
-    if (isGoogleFavoriteHidden(storage())) return;
+  const showContent = () => {
+    if (!box || content) return;
+    content = mount(GoogleFavoriteContent, {
+      target: box.shadowRoot ?? box.attachShadow({ mode: 'open' }),
+      props: {
+        source,
+        storage: storage(),
+        placeButton,
+        // 高さを残す。下の広告やボタンが指の位置へ動いてきて押し間違えるのを防ぐ
+        onDismiss: () => (keepHeight = box?.offsetHeight ?? 0)
+      }
+    });
+  };
+
+  onMount(async () => {
+    if (CHECK_ONLY) {
+      if (new URLSearchParams(window.location.search).get('gfav') !== 'check') return;
+      show = true;
+      await tick();
+      document.documentElement.classList.remove(GOOGLE_FAVORITE_HIDDEN_CLASS);
+    } else if (isGoogleFavoriteHidden(storage())) {
+      return;
+    }
     if (host?.shadowRoot || !('IntersectionObserver' in window)) {
-      showButton();
+      showContent();
       return;
     }
     // 最初の表示と広告を邪魔しないよう、近づくまで読み込まない
@@ -83,7 +124,7 @@
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         observer.disconnect();
-        showButton();
+        showContent();
       },
       { rootMargin: '600px 0px' }
     );
@@ -92,68 +133,38 @@
 
   onDestroy(() => {
     observer?.disconnect();
-    clearTimeout(fallbackTimer);
+    if (content) unmount(content);
   });
-
-  const remember = () => {
-    rememberGoogleFavorite(storage(), 'opened');
-    sendEvent('google_favorite_click', { source });
-  };
-
-  const handleSlotClick = (event) => {
-    if (host && event.target === host) remember();
-  };
-
-  const handleDismiss = () => {
-    // 高さを残す。下の広告やボタンが指の位置へ動いてきて押し間違えるのを防ぐ
-    keepHeight = box?.offsetHeight ?? 0;
-    dismissed = true;
-    rememberGoogleFavorite(storage(), 'dismissed');
-    sendEvent('google_favorite_dismiss', { source });
-  };
 </script>
 
 <svelte:head>
   {@html `<script>${GOOGLE_FAVORITE_HEAD_SCRIPT}</script>`}
 </svelte:head>
 
-<!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
-<aside
-  class="google-favorite google-anno-skip"
-  class:spaced
-  aria-label="Googleのお気に入りに追加"
-  bind:this={box}
-  style={dismissed ? `min-height:${keepHeight}px` : null}
->
-  <p class="heading"><span>お知らせ</span></p>
-  {#if dismissed}
-    <p class="sub done" role="status">今後は表示しません。</p>
-  {:else}
-    <p class="title"><span>脳トレ日和を</span><span>Googleのお気に入りに</span></p>
-    <p class="sub">新しい問題を見つけやすくなります</p>
-    {#if useLink}
-      <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
-        お気に入りに追加
-      </a>
-    {:else}
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="button" bind:this={slot} on:click={handleSlotClick}></div>
-    {/if}
-    <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
-  {/if}
-</aside>
+{#if show}
+  <!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
+  <aside
+    class="google-favorite google-anno-skip"
+    class:spaced
+    aria-label="Googleのお気に入りに追加"
+    bind:this={box}
+    style={keepHeight ? `min-height:${keepHeight}px` : null}
+  ></aside>
+{/if}
 
 <style>
   :global(html.google-favorite-hidden) .google-favorite {
     display: none;
   }
 
+  /* 中身が描かれる前から高さを空けておき、下がずれないようにする */
   .google-favorite {
     display: flex;
     flex-direction: column;
     align-items: center;
     box-sizing: border-box;
     width: 100%;
+    min-height: 197px;
     margin-block: 12px;
     border-bottom: 1px solid #e2e5ea;
     text-align: center;
@@ -165,87 +176,5 @@
     margin-top: 40px;
     margin-bottom: 0;
     border-bottom: 0;
-  }
-
-  .heading {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-    margin: 0 0 16px;
-    color: #6b7280;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-  }
-
-  .heading::before,
-  .heading::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: #e2e5ea;
-  }
-
-  .title {
-    display: block;
-    margin: 0;
-    color: #1f2937;
-    font-size: clamp(0.8125rem, 4cqw, 1rem);
-    font-weight: 700;
-    line-height: 1.45;
-  }
-
-  /* 狭いスマホでは、言葉の切れ目で2行にする */
-  .title span {
-    display: inline-block;
-  }
-
-  .sub {
-    display: block;
-    margin: 0;
-    color: #555f6e;
-    font-size: 0.78rem;
-    line-height: 1.6;
-  }
-
-  .done {
-    margin-block: auto;
-    font-size: 0.9rem;
-  }
-
-  /* 公式ボタンの場所を先に空けておき、描かれた時に下がずれないようにする */
-  .button,
-  .link {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 60px;
-    margin-top: 12px;
-  }
-
-  /* 形と色は変えず、高さ60pxまで全体を大きくするだけ */
-  .button :global([google-favorites-btn]) {
-    zoom: 1.5;
-  }
-
-  .link {
-    color: #884000;
-    font-weight: 700;
-    text-underline-offset: 0.2em;
-  }
-
-  .dismiss {
-    min-height: 40px;
-    margin-block: 4px;
-    padding: 0 16px;
-    border: 0;
-    background: none;
-    color: #6b7280;
-    font: inherit;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    cursor: pointer;
   }
 </style>
