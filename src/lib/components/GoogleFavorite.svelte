@@ -1,10 +1,18 @@
+<script context="module">
+  // 公式ボタンの入れ物はサイト内で1つだけ作り、ページを移っても使い回す。
+  // publisher.js は読み込んだ時にしか描かないので、作り直すと次のページで空になるため。
+  let host = null;
+</script>
+
 <script>
   // 正解ページの解説の下と、厳選7問の第7問のあとに置く。問題ページには置かない（NOBU 12/25）。
+  import { onDestroy, onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { sendEvent } from '$lib/ga';
   import {
     GOOGLE_FAVORITE_HEAD_SCRIPT,
     GOOGLE_FAVORITE_HIDDEN_CLASS,
+    GOOGLE_FAVORITE_SCRIPT,
     GOOGLE_FAVORITE_URL,
     isGoogleFavoriteHidden,
     rememberGoogleFavorite
@@ -12,9 +20,15 @@
 
   /** 計測用の置き場所の名前 */
   export let source = 'answer_page';
+  /** すぐ上に別のボタンがある時に、押し間違えないよう間を広げる */
+  export let spaced = false;
 
   let box;
+  let slot;
+  let observer;
+  let fallbackTimer;
   let dismissed = false;
+  let useLink = false;
   let keepHeight = 0;
 
   const storage = () => {
@@ -34,9 +48,60 @@
     );
   });
 
-  const handleOpen = () => {
+  const loadScript = () => {
+    document.querySelector(`script[src="${GOOGLE_FAVORITE_SCRIPT}"]`)?.remove();
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = GOOGLE_FAVORITE_SCRIPT;
+    script.onerror = () => (useLink = true);
+    document.head.appendChild(script);
+  };
+
+  const showButton = () => {
+    if (!slot) return;
+    if (!host) {
+      host = document.createElement('div');
+      host.setAttribute('google-favorites-btn', '');
+      host.setAttribute('data-lang', 'ja');
+      host.setAttribute('data-theme', 'light');
+    }
+    slot.appendChild(host);
+    if (host.shadowRoot) return;
+    loadScript();
+    // アプリ内ブラウザなどで描かれない時は、ふつうのリンクに替える
+    fallbackTimer = setTimeout(() => (useLink = !host.shadowRoot), 6000);
+  };
+
+  onMount(() => {
+    if (isGoogleFavoriteHidden(storage())) return;
+    if (host?.shadowRoot || !('IntersectionObserver' in window)) {
+      showButton();
+      return;
+    }
+    // 最初の表示と広告を邪魔しないよう、近づくまで読み込まない
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        observer.disconnect();
+        showButton();
+      },
+      { rootMargin: '600px 0px' }
+    );
+    observer.observe(box);
+  });
+
+  onDestroy(() => {
+    observer?.disconnect();
+    clearTimeout(fallbackTimer);
+  });
+
+  const remember = () => {
     rememberGoogleFavorite(storage(), 'opened');
     sendEvent('google_favorite_click', { source });
+  };
+
+  const handleSlotClick = (event) => {
+    if (host && event.target === host) remember();
   };
 
   const handleDismiss = () => {
@@ -55,31 +120,24 @@
 <!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
 <aside
   class="google-favorite google-anno-skip"
+  class:spaced
   aria-label="Googleのお気に入りに追加"
   bind:this={box}
   style={dismissed ? `min-height:${keepHeight}px` : null}
 >
   {#if dismissed}
-    <p class="done" role="status">今後は表示しません。</p>
+    <p class="note" role="status">今後は表示しません。</p>
   {:else}
-    <a
-      class="add"
-      href={GOOGLE_FAVORITE_URL}
-      target="_blank"
-      rel="noopener"
-      on:click={handleOpen}
-    >
-      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-        <path
-          d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17.1 6.6 20l1.1-6.1L3.2 9.6l6.1-.8z"
-          fill="#ed9200"
-        />
-      </svg>
-      <span>Googleのお気に入りに<br class="sp" />脳トレ日和を追加</span>
-    </a>
-    <p class="how">
-      新しい問題をGoogleで見つけやすくなります。<br />次の画面で「脳トレ日和」にチェックを入れてください。
-    </p>
+    <p class="lead">Googleで脳トレ日和をお気に入りに</p>
+    <p class="note">新しい問題を見つけやすくなります。</p>
+    {#if useLink}
+      <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
+        お気に入りに追加
+      </a>
+    {:else}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="button" bind:this={slot} on:click={handleSlotClick}></div>
+    {/if}
     <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
   {/if}
 </aside>
@@ -94,72 +152,70 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
     margin-block: 12px;
+    padding: 20px 16px 8px;
+    border: 1px solid #f0c36d;
+    border-radius: 8px;
+    background: #fffaf0;
+    text-align: center;
   }
 
-  .add {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 64px;
-    padding: 10px 20px;
-    border: 2px solid #e8a33d;
-    border-radius: 12px;
-    background: #fff;
+  .spaced {
+    margin-top: 52px;
+  }
+
+  .lead {
+    margin: 0;
     color: #884000;
     font-size: 1.05rem;
     font-weight: 700;
-    line-height: 1.5;
-    text-decoration: none;
+    line-height: 1.6;
   }
 
-  .add:hover {
-    background: #fffaf0;
-  }
-
-  .add svg {
-    flex: none;
-  }
-
-  .how {
-    margin: 10px 0 0;
+  .note {
+    margin: 0;
     color: #555f6e;
     font-size: 0.9rem;
     line-height: 1.7;
-    text-align: center;
-    text-wrap: balance;
+  }
+
+  /* 公式ボタンの場所を先に空けておき、描かれた時に下がずれないようにする */
+  .button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin-top: 14px;
+  }
+
+  /* 形と色は変えず、押しやすい高さ（48px）まで全体を大きくするだけ */
+  .button :global([google-favorites-btn]) {
+    zoom: 1.2;
+  }
+
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    margin-top: 14px;
+    color: #884000;
+    font-weight: 700;
+    text-underline-offset: 0.2em;
   }
 
   .dismiss {
     min-height: 44px;
-    margin-top: 4px;
+    margin-top: 6px;
     padding: 0 16px;
     border: 0;
     background: none;
     color: #555f6e;
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.85rem;
     text-decoration: underline;
     text-underline-offset: 0.2em;
     cursor: pointer;
-  }
-
-  .done {
-    margin: 0;
-    color: #555f6e;
-    font-size: 0.95rem;
-  }
-
-  @media (min-width: 641px) {
-    .sp {
-      display: none;
-    }
-
-    .add {
-      width: auto;
-      min-width: 420px;
-    }
   }
 </style>

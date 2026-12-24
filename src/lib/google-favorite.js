@@ -1,8 +1,12 @@
 // Googleの「お気に入り」に脳トレ日和を追加してもらう案内（NOBU 12/25）。
-// リンク先は Google 公式の案内どおりの書き方で、開くと脳トレ日和が検索された状態になる。
 // https://developers.google.com/search/docs/appearance/favorites
-// Google の publisher.js は読み込まない（表示の速さと広告に影響を出さないため）。
+// ボタンは Google 公式のもの（publisher.js が描く）を、形も色も変えずに使う。
+// Google のロゴや配色を自作のボタンに入れるのは、ブランドの決まりに合わないため。
 
+/** Google 公式のボタンを描くスクリプト。案内が画面に近づいた時だけ読み込む。 */
+export const GOOGLE_FAVORITE_SCRIPT = 'https://news.google.com/swg/js/v1/publisher.js';
+
+/** 公式ボタンを出せない時の代わりのリンク。開くと脳トレ日和が検索された状態になる。 */
 export const GOOGLE_FAVORITE_URL =
   'https://www.google.com/preferences/favorites?q=noutorebiyori.com';
 
