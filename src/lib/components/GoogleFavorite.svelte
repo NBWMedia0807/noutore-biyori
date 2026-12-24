@@ -2,6 +2,10 @@
   // 公式ボタンの入れ物はサイト内で1つだけ作り、ページを移っても使い回す。
   // publisher.js は読み込んだ時にしか描かないので、作り直すと次のページで空になるため。
   let host = null;
+
+  // 自動広告が枠の中に入らないか本番で確かめる間だけ true。読者には何も出さず、
+  // アドレスに ?gfav=check を付けた時だけ出す。確かめたら、この切り替えごと消す。
+  const CHECK_ONLY = true;
 </script>
 
 <script>
@@ -10,7 +14,7 @@
   // 中身は shadow DOM に入れる。ふつうに置くと、AdSense の自動広告が「お知らせ」の見出しと
   // 案内文の間に差し込まれ、広告がお知らせに見えるため（12/25 の本番で2ページとも起きた）。
   // google-anno-skip は文中リンク（ad intents）だけの指定で、自動広告は止められない。
-  import { mount, onDestroy, onMount, unmount } from 'svelte';
+  import { mount, onDestroy, onMount, tick, unmount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import GoogleFavoriteContent from '$lib/components/GoogleFavoriteContent.svelte';
   import {
@@ -29,6 +33,7 @@
   let content;
   let observer;
   let keepHeight = 0;
+  let show = !CHECK_ONLY;
 
   const storage = () => {
     try {
@@ -40,6 +45,7 @@
 
   // 押した・断ったあとは、次に開いたページから出さない
   afterNavigate(() => {
+    if (CHECK_ONLY) return;
     document.documentElement.classList.toggle(
       GOOGLE_FAVORITE_HIDDEN_CLASS,
       isGoogleFavoriteHidden(storage())
@@ -100,8 +106,15 @@
     });
   };
 
-  onMount(() => {
-    if (isGoogleFavoriteHidden(storage())) return;
+  onMount(async () => {
+    if (CHECK_ONLY) {
+      if (new URLSearchParams(window.location.search).get('gfav') !== 'check') return;
+      show = true;
+      await tick();
+      document.documentElement.classList.remove(GOOGLE_FAVORITE_HIDDEN_CLASS);
+    } else if (isGoogleFavoriteHidden(storage())) {
+      return;
+    }
     if (host?.shadowRoot || !('IntersectionObserver' in window)) {
       showContent();
       return;
@@ -128,14 +141,16 @@
   {@html `<script>${GOOGLE_FAVORITE_HEAD_SCRIPT}</script>`}
 </svelte:head>
 
-<!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
-<aside
-  class="google-favorite google-anno-skip"
-  class:spaced
-  aria-label="Googleのお気に入りに追加"
-  bind:this={box}
-  style={keepHeight ? `min-height:${keepHeight}px` : null}
-></aside>
+{#if show}
+  <!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
+  <aside
+    class="google-favorite google-anno-skip"
+    class:spaced
+    aria-label="Googleのお気に入りに追加"
+    bind:this={box}
+    style={keepHeight ? `min-height:${keepHeight}px` : null}
+  ></aside>
+{/if}
 
 <style>
   :global(html.google-favorite-hidden) .google-favorite {
