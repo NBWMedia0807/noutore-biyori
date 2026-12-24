@@ -28,6 +28,10 @@
   // 押した・断ったあとは、次に開いたページから出さない
   afterNavigate(() => {
     dismissed = false;
+    // 試験 Worker だけ: ?gfav=show を付けて開くと、押した記録を消してもう一度出す（見本の確認用）
+    if (new URL(window.location.href).searchParams.get('gfav') === 'show') {
+      storage()?.removeItem('noutore:google-favorite');
+    }
     document.documentElement.classList.toggle(
       GOOGLE_FAVORITE_HIDDEN_CLASS,
       isGoogleFavoriteHidden(storage())
