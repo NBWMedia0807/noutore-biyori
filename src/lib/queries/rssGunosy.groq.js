@@ -141,12 +141,12 @@ const DELETED_FIELDS = `{
 // active は10日ルールで絞るため配信上限の30件より多めに取得する。
 export const RSS_GUNOSY_QUERY = /* groq */ `{
   "active": *[
-    _type == "quiz" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
     ${PUBLISHED_FILTER}
   ] | order(${PUBLISHED_DATETIME_FIELD} desc, _updatedAt desc)[0...40]${ITEM_FIELDS},
 
   "retracted": *[
-    _type == "quiz" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
     defined(slug.current) &&
     !(_id in path("drafts.**")) &&
     ${PUBLISHED_DATETIME_FIELD} <= now() &&
@@ -155,7 +155,7 @@ export const RSS_GUNOSY_QUERY = /* groq */ `{
 
   // 自分自身を除いても従来どおり最大8件を使えるよう、候補を9件取得する。
   "fallbackRelated": *[
-    _type == "quiz" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
     ${PUBLISHED_FILTER}
   ] | order(${PUBLISHED_DATETIME_FIELD} desc)[0...9]${RELATED_FIELDS},
 
@@ -163,7 +163,7 @@ export const RSS_GUNOSY_QUERY = /* groq */ `{
   "autoRelatedByCategory": *[_type == "category"]{
     _id,
     "items": *[
-      _type == "quiz" &&
+      _type == "quiz" && coalesce(quizType, "") != "daily7" &&
       ${PUBLISHED_FILTER} &&
       references(^._id)
     ] | order(${PUBLISHED_DATETIME_FIELD} desc)[0...6]${RELATED_FIELDS}
