@@ -39,13 +39,23 @@
     }
   };
 
+  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=show は見本2、a は低くした形、b は横長の形。
+  // 押した記録も消す。gfw=数字 は、その幅のスマホでの枠の幅を確かめるため。
+  let variant = 'show';
+  let trialWidth = '';
+  const readTrial = () => {
+    const params = new URL(window.location.href).searchParams;
+    const value = params.get('gfav');
+    if (!['show', 'a', 'b'].includes(value)) return;
+    variant = value;
+    trialWidth = params.get('gfw') ?? '';
+    storage()?.removeItem('noutore:google-favorite');
+  };
+
   // 押した・断ったあとは、次に開いたページから出さない
   afterNavigate(() => {
     dismissed = false;
-    // 試験 Worker だけ: ?gfav=show を付けて開くと、押した記録を消してもう一度出す（見本の確認用）
-    if (new URL(window.location.href).searchParams.get('gfav') === 'show') {
-      storage()?.removeItem('noutore:google-favorite');
-    }
+    readTrial();
     document.documentElement.classList.toggle(
       GOOGLE_FAVORITE_HIDDEN_CLASS,
       isGoogleFavoriteHidden(storage())
@@ -77,8 +87,7 @@
   };
 
   onMount(() => {
-    // 試験 Worker だけ: ?gfav=show
-    if (window.location.search.includes('gfav=show')) storage()?.removeItem('noutore:google-favorite');
+    readTrial();
     if (isGoogleFavoriteHidden(storage())) return;
     if (host?.shadowRoot || !('IntersectionObserver' in window)) {
       showButton();
@@ -127,15 +136,25 @@
 <aside
   class="google-favorite google-anno-skip"
   class:spaced
+  class:compact={variant === 'a'}
+  class:banner={variant === 'b'}
   aria-label="Googleのお気に入りに追加"
   bind:this={box}
-  style={dismissed ? `min-height:${keepHeight}px` : null}
+  style={[dismissed && `min-height:${keepHeight}px`, trialWidth && `width:${Number(trialWidth)}px`]
+    .filter(Boolean)
+    .join(';') || null}
 >
   {#if dismissed}
     <p class="note" role="status">今後は表示しません。</p>
   {:else}
-    <p class="lead">Googleで脳トレ日和をお気に入りに</p>
-    <p class="note">新しい問題を見つけやすくなります。</p>
+    {#if variant === 'b'}
+      <p class="lead"><span>Googleで</span><span>脳トレ日和を</span></p>
+    {:else}
+      <p class="lead">Googleで脳トレ日和をお気に入りに</p>
+    {/if}
+    {#if variant === 'show'}
+      <p class="note">新しい問題を見つけやすくなります。</p>
+    {/if}
     {#if useLink}
       <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
         お気に入りに追加
@@ -223,5 +242,63 @@
     text-decoration: underline;
     text-underline-offset: 0.2em;
     cursor: pointer;
+  }
+
+  /* 案A: 見本2のまま低くする */
+  .compact {
+    padding: 10px 12px 2px;
+  }
+
+  .compact .lead {
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+
+  .compact .button,
+  .compact .link {
+    min-height: 44px;
+    margin-top: 6px;
+  }
+
+  .compact .button :global([google-favorites-btn]) {
+    zoom: 1.1;
+  }
+
+  .compact .dismiss,
+  .banner .dismiss {
+    min-height: 32px;
+    margin-top: 2px;
+    font-size: 0.75rem;
+  }
+
+  /* 案B: 左に短い文、右に公式ボタンの横長 */
+  .banner {
+    flex-flow: row wrap;
+    column-gap: 14px;
+    padding: 10px 10px 0;
+  }
+
+  .banner .lead {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  .banner .lead span {
+    display: block;
+  }
+
+  .banner .button,
+  .banner .link {
+    min-height: 40px;
+    margin-top: 0;
+  }
+
+  .banner .button :global([google-favorites-btn]) {
+    zoom: 1;
+  }
+
+  .banner .dismiss {
+    flex-basis: 100%;
   }
 </style>
