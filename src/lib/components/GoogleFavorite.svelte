@@ -10,11 +10,10 @@
   // 中身は shadow DOM に入れる。ふつうに置くと、AdSense の自動広告が「お知らせ」の見出しと
   // 案内文の間に差し込まれ、広告がお知らせに見えるため（12/25 の本番で2ページとも起きた）。
   // google-anno-skip は文中リンク（ad intents）だけの指定で、自動広告は止められない。
-  import { mount, onDestroy, onMount, unmount } from 'svelte';
+  import { mount, onDestroy, onMount, tick, unmount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import GoogleFavoriteContent from '$lib/components/GoogleFavoriteContent.svelte';
   import {
-    GOOGLE_FAVORITE_HEAD_SCRIPT,
     GOOGLE_FAVORITE_HIDDEN_CLASS,
     GOOGLE_FAVORITE_SCRIPT,
     isGoogleFavoriteHidden
@@ -29,6 +28,7 @@
   let content;
   let observer;
   let keepHeight = 0;
+  let show = false;
 
   const storage = () => {
     try {
@@ -89,7 +89,7 @@
   const showContent = () => {
     if (!box || content) return;
     content = mount(GoogleFavoriteContent, {
-      target: box.shadowRoot ?? box.attachShadow({ mode: 'open' }),
+      target: box.shadowRoot,
       props: {
         source,
         storage: storage(),
@@ -100,8 +100,14 @@
     });
   };
 
-  onMount(() => {
+  onMount(async () => {
     if (isGoogleFavoriteHidden(storage())) return;
+    // 枠はサーバーの HTML には入れず、作ってすぐ shadow DOM にする。空の枠のまま置いておくと、
+    // その間に自動広告が中へ差し込まれるおそれがあるため
+    show = true;
+    await tick();
+    if (!box) return;
+    box.attachShadow({ mode: 'open' });
     if (host?.shadowRoot || !('IntersectionObserver' in window)) {
       showContent();
       return;
@@ -124,18 +130,16 @@
   });
 </script>
 
-<svelte:head>
-  {@html `<script>${GOOGLE_FAVORITE_HEAD_SCRIPT}</script>`}
-</svelte:head>
-
-<!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
-<aside
-  class="google-favorite google-anno-skip"
-  class:spaced
-  aria-label="Googleのお気に入りに追加"
-  bind:this={box}
-  style={keepHeight ? `min-height:${keepHeight}px` : null}
-></aside>
+{#if show}
+  <!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
+  <aside
+    class="google-favorite google-anno-skip"
+    class:spaced
+    aria-label="Googleのお気に入りに追加"
+    bind:this={box}
+    style={keepHeight ? `min-height:${keepHeight}px` : null}
+  ></aside>
+{/if}
 
 <style>
   :global(html.google-favorite-hidden) .google-favorite {
