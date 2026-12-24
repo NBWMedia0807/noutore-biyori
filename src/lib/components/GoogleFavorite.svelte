@@ -40,15 +40,15 @@
     }
   };
 
-  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=a は低くした形、b は横長の形。
+  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=yellow は山吹色、brown は茶色の枠。
   // 押した記録も消す。gfw=数字 は、その幅のスマホでの枠の幅を確かめるため。
-  let variant = 'a';
+  let variant = 'yellow';
   let trialWidth = '';
   const readTrial = () => {
     const params = new URL(window.location.href).searchParams;
     const value = params.get('gfav');
-    if (!['show', 'a', 'b'].includes(value)) return;
-    variant = value === 'b' ? 'b' : 'a';
+    if (!value) return;
+    variant = value === 'brown' ? 'brown' : 'yellow';
     trialWidth = params.get('gfw') ?? '';
     storage()?.removeItem('noutore:google-favorite');
   };
@@ -143,18 +143,14 @@
 >
   <div
     class="frame"
-    class:banner={variant === 'b'}
+    class:brown={variant === 'brown'}
     bind:this={frame}
     style={dismissed ? `min-height:${keepHeight}px` : null}
   >
     {#if dismissed}
       <p class="note" role="status">今後は表示しません。</p>
     {:else}
-      {#if variant === 'b'}
-        <p class="lead"><span>Googleで</span><span>脳トレ日和を</span></p>
-      {:else}
-        <p class="lead">Googleで脳トレ日和をお気に入りに</p>
-      {/if}
+      <p class="lead">Googleで脳トレ日和をお気に入りに</p>
       {#if useLink}
         <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
           お気に入りに追加
@@ -196,15 +192,14 @@
     box-sizing: border-box;
     width: 100%;
     padding: 10px 12px 12px;
-    border: 1px solid #f0c36d;
     border-radius: 8px;
-    background: #fffaf0;
+    background: #ffcf4d;
+    color: #6b3300;
     text-align: center;
   }
 
   .lead {
     margin: 0;
-    color: #884000;
     font-size: 0.95rem;
     font-weight: 700;
     line-height: 1.5;
@@ -212,7 +207,6 @@
 
   .note {
     margin: 0;
-    color: #555f6e;
     font-size: 0.9rem;
     line-height: 1.7;
   }
@@ -233,7 +227,7 @@
   }
 
   .link {
-    color: #884000;
+    color: inherit;
     font-weight: 700;
     text-underline-offset: 0.2em;
   }
@@ -255,30 +249,8 @@
     visibility: hidden;
   }
 
-  /* 案B: 左に短い文、右に公式ボタンの横長 */
-  .banner {
-    flex-flow: row wrap;
-    column-gap: 14px;
-    padding: 10px;
-  }
-
-  .banner .lead {
-    font-size: 0.9rem;
-    line-height: 1.4;
-    text-align: left;
-  }
-
-  .banner .lead span {
-    display: block;
-  }
-
-  .banner .button,
-  .banner .link {
-    min-height: 40px;
-    margin-top: 0;
-  }
-
-  .banner .button :global([google-favorites-btn]) {
-    zoom: 1;
+  .brown {
+    background: #884000;
+    color: #fff;
   }
 </style>
