@@ -52,8 +52,9 @@
   {@html `<script>${GOOGLE_FAVORITE_HEAD_SCRIPT}</script>`}
 </svelte:head>
 
+<!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
 <aside
-  class="google-favorite"
+  class="google-favorite google-anno-skip"
   aria-label="Googleのお気に入りに追加"
   bind:this={box}
   style={dismissed ? `min-height:${keepHeight}px` : null}
@@ -76,7 +77,9 @@
       </svg>
       <span>Googleのお気に入りに<br class="sp" />脳トレ日和を追加</span>
     </a>
-    <p class="how">開いた画面で「脳トレ日和」にチェックを入れると、Googleで新しい問題を見つけやすくなります。</p>
+    <p class="how">
+      新しい問題をGoogleで見つけやすくなります。<br />次の画面で「脳トレ日和」にチェックを入れてください。
+    </p>
     <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
   {/if}
 </aside>
@@ -125,6 +128,8 @@
     color: #555f6e;
     font-size: 0.9rem;
     line-height: 1.7;
+    text-align: center;
+    text-wrap: balance;
   }
 
   .dismiss {
