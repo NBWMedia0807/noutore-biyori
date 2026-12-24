@@ -3,6 +3,7 @@
   // 並び: 題名 → サムネ → 広告 → [問題（見出し・画像・文・正解ボタン）→ 広告] × 3 or 4
   //       → 1ページ目は「4〜7問目にチャレンジ」→ 記事下（余白線・広告・広告・関連記事・一覧へ）。
   // 7問目のあとは記事下の広告と続くので、問題ごとの広告を入れない。
+  import GoogleFavorite from '$lib/components/GoogleFavorite.svelte';
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
   import Daily7Perf from '$lib/components/Daily7Perf.svelte';
@@ -115,6 +116,10 @@
     <nav class="d7-next">
       <a class="action-button primary" href={`${data.basePath}/2`}>4〜7問目にチャレンジ <span aria-hidden="true">→</span></a>
     </nav>
+  {/if}
+
+  {#if data.page === 2}
+    <GoogleFavorite source="daily7_page2" />
   {/if}
 
   <div class="cta-ad-spacer" aria-hidden="true"></div>
