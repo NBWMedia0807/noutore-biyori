@@ -214,6 +214,7 @@
     margin-block: 12px;
     border-bottom: 1px solid #e2e5ea;
     text-align: center;
+    container-type: inline-size;
   }
 
   /* 厳選7問はすぐ下にページの線があるので、自分の下線は引かない */
@@ -247,10 +248,10 @@
   .pill {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     box-sizing: border-box;
     max-width: 100%;
-    padding: 12px 22px 12px 18px;
+    padding: 13px 18px 13px 14px;
     border: 2px solid transparent;
     border-radius: 999px;
     background:
@@ -263,8 +264,8 @@
 
   .star {
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     fill: #f59e0b;
   }
 
@@ -276,7 +277,7 @@
     display: block;
     margin: 0;
     color: #1f2937;
-    font-size: 0.95rem;
+    font-size: clamp(0.8125rem, 4cqw, 1rem);
     font-weight: 700;
     line-height: 1.45;
   }
