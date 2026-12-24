@@ -5,11 +5,56 @@
   // 7問目のあとは記事下の広告と続くので、問題ごとの広告を入れない。
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
+  import { afterNavigate } from '$app/navigation';
 
   export let data;
   let open = {};
   const toggle = (no) => (open = { ...open, [no]: !open[no] });
   $: if (data) open = {};
+
+  // 正解画像の先読み（12/24 NOBU「正解を見るボタンを押した時の画像の読み込みが遅い！」）。
+  // ページの読み込みが終わってから、問題が画面に近づいたものだけ正解画像を裏で取っておく。
+  // 画面には何も足さないので、押すまで正解は見えない。押した時は取ってある画像をそのまま出す。
+  // 最初の表示と広告の読み込みを邪魔しないよう、load の後・ブラウザが空いた時に始め、優先度は低くする。
+  let sections = [];
+  const fetched = new Map();
+  const preload = (url) => {
+    if (!url || fetched.has(url) || typeof Image === 'undefined') return;
+    const im = new Image();
+    im.fetchPriority = 'low';
+    im.decoding = 'async';
+    im.src = url;
+    im.decode?.().catch(() => {});
+    fetched.set(url, im);
+  };
+  const whenIdle = (fn) =>
+    'requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 300);
+
+  let io;
+  afterNavigate(() => {
+    io?.disconnect();
+    if (navigator.connection?.saveData) return; // 通信を節約する設定の端末は、押した時だけ取る
+    const byNo = Object.fromEntries(data.questions.map((q) => [String(q.no), q.answerUrl]));
+    const start = () => {
+      if (!('IntersectionObserver' in window)) {
+        Object.values(byNo).forEach(preload);
+        return;
+      }
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            preload(byNo[e.target.dataset.no]);
+            io.unobserve(e.target);
+          }
+        },
+        { rootMargin: '0px 0px 800px 0px' }
+      );
+      sections.filter(Boolean).forEach((s) => io.observe(s));
+    };
+    if (document.readyState === 'complete') whenIdle(start);
+    else window.addEventListener('load', () => whenIdle(start), { once: true });
+  });
 </script>
 
 <article class="d7">
@@ -35,20 +80,21 @@
   </div>
 
   {#each data.questions as q, i (q.no)}
-    <section class="d7-q">
+    <section class="d7-q" data-no={q.no} bind:this={sections[i]}>
       <h2 class="d7-qno">第{q.no}問<span class="d7-cat">{q.cat}</span></h2>
       {#if q.problemUrl}
         <img class="d7-img" src={q.problemUrl} alt={`第${q.no}問の問題`} width="1280" height="720"
              loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
       {/if}
       <p class="d7-text">{q.text}</p>
-      <button type="button" class="action-button d7-reveal" aria-expanded={!!open[q.no]} on:click={() => toggle(q.no)}>
+      <button type="button" class="action-button d7-reveal" aria-expanded={!!open[q.no]}
+              on:pointerdown={() => preload(q.answerUrl)} on:click={() => toggle(q.no)}>
         {open[q.no] ? '正解を閉じる' : '正解を見る'}
       </button>
       {#if open[q.no]}
         <div class="d7-answer">
           {#if q.answerUrl}
-            <img class="d7-img" src={q.answerUrl} alt={`第${q.no}問の正解`} width="1280" height="720" decoding="async" />
+            <img class="d7-img" src={q.answerUrl} alt={`第${q.no}問の正解`} width="1280" height="720" />
           {/if}
           <div class="d7-exp">
             {#each q.lines as line}<p>{line}</p>{/each}
