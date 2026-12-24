@@ -22,6 +22,8 @@
   // 秘密でない値だけを置く
   "vars": {
     "PUBLIC_SITE_URL": "https://noutorebiyori.com",
-    "CF_ARTICLE_CACHE_TTL": "86400"
+    "CF_ARTICLE_CACHE_TTL": "86400",
+    // 試験 Worker だけ: 今日の厳選7問の公開前の見本（reviewStatus daily7_preview）を表示する。本番には置かない。
+    "DAILY7_PREVIEW": "1"
   }
 }
