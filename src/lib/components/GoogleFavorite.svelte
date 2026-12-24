@@ -125,11 +125,12 @@
   bind:this={box}
   style={dismissed ? `min-height:${keepHeight}px` : null}
 >
+  <p class="heading"><span>お知らせ</span></p>
   {#if dismissed}
-    <p class="note" role="status">今後は表示しません。</p>
+    <p class="sub done" role="status">今後は表示しません。</p>
   {:else}
-    <p class="lead">Googleで脳トレ日和をお気に入りに</p>
-    <p class="note">新しい問題を見つけやすくなります。</p>
+    <p class="title"><span>脳トレ日和を</span><span>Googleのお気に入りに</span></p>
+    <p class="sub">新しい問題を見つけやすくなります</p>
     {#if useLink}
       <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
         お気に入りに追加
@@ -151,71 +152,100 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
     box-sizing: border-box;
     width: 100%;
     margin-block: 12px;
-    padding: 20px 16px 8px;
-    border: 1px solid #f0c36d;
-    border-radius: 8px;
-    background: #fffaf0;
+    border-bottom: 1px solid #e2e5ea;
     text-align: center;
+    container-type: inline-size;
   }
 
+  /* 厳選7問はすぐ下にページの線があるので、自分の下線は引かない */
   .spaced {
-    margin-top: 52px;
+    margin-top: 40px;
+    margin-bottom: 0;
+    border-bottom: 0;
   }
 
-  .lead {
-    margin: 0;
-    color: #884000;
-    font-size: 1.05rem;
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    margin: 0 0 16px;
+    color: #6b7280;
+    font-size: 0.75rem;
     font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .heading::before,
+  .heading::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #e2e5ea;
+  }
+
+  .title {
+    display: block;
+    margin: 0;
+    color: #1f2937;
+    font-size: clamp(0.8125rem, 4cqw, 1rem);
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  /* 狭いスマホでは、言葉の切れ目で2行にする */
+  .title span {
+    display: inline-block;
+  }
+
+  .sub {
+    display: block;
+    margin: 0;
+    color: #555f6e;
+    font-size: 0.78rem;
     line-height: 1.6;
   }
 
-  .note {
-    margin: 0;
-    color: #555f6e;
+  .done {
+    margin-block: auto;
     font-size: 0.9rem;
-    line-height: 1.7;
   }
 
   /* 公式ボタンの場所を先に空けておき、描かれた時に下がずれないようにする */
-  .button {
+  .button,
+  .link {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 48px;
-    margin-top: 14px;
+    min-height: 60px;
+    margin-top: 12px;
   }
 
-  /* 形と色は変えず、押しやすい高さ（48px）まで全体を大きくするだけ */
+  /* 形と色は変えず、高さ60pxまで全体を大きくするだけ */
   .button :global([google-favorites-btn]) {
-    zoom: 1.2;
+    zoom: 1.5;
   }
 
   .link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 48px;
-    margin-top: 14px;
     color: #884000;
     font-weight: 700;
     text-underline-offset: 0.2em;
   }
 
   .dismiss {
-    min-height: 44px;
-    margin-top: 6px;
+    min-height: 40px;
+    margin-block: 4px;
     padding: 0 16px;
     border: 0;
     background: none;
-    color: #555f6e;
+    color: #6b7280;
     font: inherit;
-    font-size: 0.85rem;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     cursor: pointer;
   }
 </style>
