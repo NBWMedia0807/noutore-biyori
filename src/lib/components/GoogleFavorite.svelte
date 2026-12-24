@@ -41,7 +41,7 @@
     }
   };
 
-  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=star は自作の丸い枠、official は公式ボタン。
+  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=star は自作の丸い枠、official は公式ボタン、light と dark は大きい公式ボタン（白・黒）。
   // 押した記録も消す。gfw=数字 は、ページをその幅のスマホと同じ幅にして確かめるため。
   let variant = 'star';
   let trialWidth = '';
@@ -49,7 +49,7 @@
     const params = new URL(window.location.href).searchParams;
     const value = params.get('gfav');
     if (!value) return;
-    variant = value === 'official' ? 'official' : 'star';
+    variant = ['official', 'light', 'dark'].includes(value) ? value : 'star';
     trialWidth = params.get('gfw') ?? '';
     if (trialWidth) document.body.style.maxWidth = `${Number(trialWidth)}px`;
     storage()?.removeItem('noutore:google-favorite');
@@ -98,7 +98,7 @@
       host = document.createElement('div');
       host.setAttribute('google-favorites-btn', '');
       host.setAttribute('data-lang', 'ja');
-      host.setAttribute('data-theme', 'light');
+      host.setAttribute('data-theme', variant === 'dark' ? 'dark' : 'light');
     }
     slot.appendChild(host);
     if (host.shadowRoot) return;
@@ -193,7 +193,7 @@
         </a>
       {:else}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="button" bind:this={slot} on:click={handleSlotClick}></div>
+        <div class="button" class:large={variant !== 'official'} bind:this={slot} on:click={handleSlotClick}></div>
       {/if}
     {/if}
     <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
@@ -313,6 +313,15 @@
   /* 形と色は変えず、押しやすい高さ（44px）まで全体を大きくするだけ */
   .button :global([google-favorites-btn]) {
     zoom: 1.1;
+  }
+
+  .large {
+    min-height: 60px;
+    margin-top: 12px;
+  }
+
+  .large :global([google-favorites-btn]) {
+    zoom: 1.5;
   }
 
   .link {
