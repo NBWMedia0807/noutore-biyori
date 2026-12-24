@@ -2,6 +2,8 @@
   // 公式ボタンの入れ物はサイト内で1つだけ作り、ページを移っても使い回す。
   // publisher.js は読み込んだ時にしか描かないので、作り直すと次のページで空になるため。
   let host = null;
+  // 自作の形のボタンから呼ぶ、Google公式の「お気に入りに追加」の操作
+  let sdk = null;
 </script>
 
 <script>
@@ -24,7 +26,6 @@
   export let spaced = false;
 
   let box;
-  let frame;
   let slot;
   let observer;
   let fallbackTimer;
@@ -40,16 +41,17 @@
     }
   };
 
-  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=yellow は山吹色、brown は茶色の枠。
-  // 押した記録も消す。gfw=数字 は、その幅のスマホでの枠の幅を確かめるため。
-  let variant = 'yellow';
+  // 試験 Worker だけ（本番のブランチには入れない）: ?gfav=star は自作の丸い枠、official は公式ボタン。
+  // 押した記録も消す。gfw=数字 は、ページをその幅のスマホと同じ幅にして確かめるため。
+  let variant = 'star';
   let trialWidth = '';
   const readTrial = () => {
     const params = new URL(window.location.href).searchParams;
     const value = params.get('gfav');
     if (!value) return;
-    variant = value === 'brown' ? 'brown' : 'yellow';
+    variant = value === 'official' ? 'official' : 'star';
     trialWidth = params.get('gfw') ?? '';
+    if (trialWidth) document.body.style.maxWidth = `${Number(trialWidth)}px`;
     storage()?.removeItem('noutore:google-favorite');
   };
 
@@ -63,6 +65,20 @@
     );
   });
 
+  const loadSdk = () => {
+    if (sdk) return;
+    (self.PREFERRED_SOURCE = self.PREFERRED_SOURCE || []).push((preferredSource) => {
+      preferredSource.init({ theme: 'light', lang: 'ja' });
+      sdk = preferredSource;
+    });
+    const script = document.createElement('script');
+    script.async = true;
+    // manual: 公式ボタンを自動で描かせず、押した時の操作だけを使う
+    script.setAttribute('preferred-sources-control', 'manual');
+    script.src = GOOGLE_FAVORITE_SCRIPT;
+    document.head.appendChild(script);
+  };
+
   const loadScript = () => {
     document.querySelector(`script[src="${GOOGLE_FAVORITE_SCRIPT}"]`)?.remove();
     const script = document.createElement('script');
@@ -73,6 +89,10 @@
   };
 
   const showButton = () => {
+    if (variant === 'star') {
+      loadSdk();
+      return;
+    }
     if (!slot) return;
     if (!host) {
       host = document.createElement('div');
@@ -116,13 +136,22 @@
     sendEvent('google_favorite_click', { source });
   };
 
+  // 読み込めていない時は、お気に入りの画面へのふつうのリンクとして開く
+  const handlePillClick = (event) => {
+    if (sdk) {
+      event.preventDefault();
+      sdk.addPreferredSource();
+    }
+    remember();
+  };
+
   const handleSlotClick = (event) => {
     if (host && event.target === host) remember();
   };
 
   const handleDismiss = () => {
     // 高さを残す。下の広告やボタンが指の位置へ動いてきて押し間違えるのを防ぐ
-    keepHeight = frame?.offsetHeight ?? 0;
+    keepHeight = box?.offsetHeight ?? 0;
     dismissed = true;
     rememberGoogleFavorite(storage(), 'dismissed');
     sendEvent('google_favorite_dismiss', { source });
@@ -139,18 +168,25 @@
   class:spaced
   aria-label="Googleのお気に入りに追加"
   bind:this={box}
-  style={trialWidth ? `width:${Number(trialWidth)}px` : null}
+  style={dismissed ? `min-height:${keepHeight}px` : null}
 >
-  <div
-    class="frame"
-    class:brown={variant === 'brown'}
-    bind:this={frame}
-    style={dismissed ? `min-height:${keepHeight}px` : null}
-  >
-    {#if dismissed}
-      <p class="note" role="status">今後は表示しません。</p>
+  <p class="heading"><span>お知らせ</span></p>
+  {#if dismissed}
+    <p class="sub done" role="status">今後は表示しません。</p>
+  {:else}
+    {#if variant === 'star'}
+      <a class="pill" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={handlePillClick}>
+        <svg class="star" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.6 9.4l6.5-.9z" />
+        </svg>
+        <span class="text">
+          <span class="title"><span>Googleのお気に入りに</span><span>脳トレ日和を追加</span></span>
+          <span class="sub">新しい問題を見つけやすくなります</span>
+        </span>
+      </a>
     {:else}
-      <p class="lead">Googleで脳トレ日和をお気に入りに</p>
+      <p class="title"><span>脳トレ日和を</span><span>Googleのお気に入りに</span></p>
+      <p class="sub">新しい問題を見つけやすくなります</p>
       {#if useLink}
         <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
           お気に入りに追加
@@ -160,11 +196,8 @@
         <div class="button" bind:this={slot} on:click={handleSlotClick}></div>
       {/if}
     {/if}
-  </div>
-  <!-- 押したあとも場所は残す（下の広告やボタンが指の位置へ動いてこないように） -->
-  <button type="button" class="dismiss" class:gone={dismissed} on:click={handleDismiss}>
-    今後表示しない
-  </button>
+    <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
+  {/if}
 </aside>
 
 <style>
@@ -176,39 +209,94 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 100%;
-    margin-block: 12px;
-  }
-
-  .spaced {
-    margin-top: 52px;
-  }
-
-  .frame {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
     box-sizing: border-box;
     width: 100%;
-    padding: 10px 12px 12px;
-    border-radius: 8px;
-    background: #ffcf4d;
-    color: #6b3300;
+    margin-block: 12px;
+    border-bottom: 1px solid #e2e5ea;
     text-align: center;
   }
 
-  .lead {
-    margin: 0;
-    font-size: 0.95rem;
-    font-weight: 700;
-    line-height: 1.5;
+  /* 厳選7問はすぐ下にページの線があるので、自分の下線は引かない */
+  .spaced {
+    margin-top: 40px;
+    margin-bottom: 0;
+    border-bottom: 0;
   }
 
-  .note {
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    margin: 0 0 16px;
+    color: #6b7280;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .heading::before,
+  .heading::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #e2e5ea;
+  }
+
+  /* 白い横長の丸い枠。ふちはサイトの黄色からオレンジ */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 12px 22px 12px 18px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background:
+      linear-gradient(#fff, #fff) padding-box,
+      linear-gradient(90deg, #facc15, #f97316) border-box;
+    color: #1f2937;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .star {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    fill: #f59e0b;
+  }
+
+  .text {
+    display: block;
+  }
+
+  .title {
+    display: block;
     margin: 0;
+    color: #1f2937;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  /* 狭いスマホでは、言葉の切れ目で2行にする */
+  .title span {
+    display: inline-block;
+  }
+
+  .sub {
+    display: block;
+    margin: 0;
+    color: #555f6e;
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+
+  .done {
+    margin-block: auto;
     font-size: 0.9rem;
-    line-height: 1.7;
   }
 
   /* 公式ボタンの場所を先に空けておき、描かれた時に下がずれないようにする */
@@ -218,7 +306,7 @@
     align-items: center;
     justify-content: center;
     min-height: 44px;
-    margin-top: 6px;
+    margin-top: 10px;
   }
 
   /* 形と色は変えず、押しやすい高さ（44px）まで全体を大きくするだけ */
@@ -227,30 +315,22 @@
   }
 
   .link {
-    color: inherit;
+    color: #884000;
     font-weight: 700;
     text-underline-offset: 0.2em;
   }
 
   .dismiss {
-    min-height: 32px;
+    min-height: 40px;
+    margin-block: 4px;
     padding: 0 16px;
     border: 0;
     background: none;
-    color: #555f6e;
+    color: #6b7280;
     font: inherit;
     font-size: 0.75rem;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     cursor: pointer;
-  }
-
-  .gone {
-    visibility: hidden;
-  }
-
-  .brown {
-    background: #884000;
-    color: #fff;
   }
 </style>
