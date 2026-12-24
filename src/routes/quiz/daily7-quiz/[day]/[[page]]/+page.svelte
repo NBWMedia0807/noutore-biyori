@@ -5,6 +5,7 @@
   // 7問目のあとは記事下の広告と続くので、問題ごとの広告を入れない。
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
+  import Daily7Perf from '$lib/components/Daily7Perf.svelte';
 
   export let data;
   let open = {};
@@ -12,6 +13,7 @@
   $: if (data) open = {};
 </script>
 
+{#if data.perf}<Daily7Perf />{/if}
 <article class="d7">
   <div class="d7-head">
     {#if data.categoryUrl}

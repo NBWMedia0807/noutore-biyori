@@ -52,7 +52,7 @@ const dateLabel = (iso) => {
 };
 const img = (url) => (url ? `${url}?w=960&fm=jpg&q=80` : null);
 
-export const load = async ({ params, setHeaders }) => {
+export const load = async ({ params, setHeaders, url }) => {
   const page = params.page ? Number(params.page) : 1;
   if (![1, 2].includes(page)) throw error(404, 'Not found');
   if (!/^(preview-)?\d{4}-\d{2}-\d{2}$/.test(params.day)) throw error(404, 'Not found');
@@ -111,6 +111,7 @@ export const load = async ({ params, setHeaders }) => {
     questions: page === 1 ? all.slice(0, 3) : all.slice(3),
     related: Array.isArray(related) ? related : [],
     breadcrumbs,
-    seo
+    seo,
+    perf: preview && url.searchParams.has('perf')
   };
 };
