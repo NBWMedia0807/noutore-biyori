@@ -304,15 +304,20 @@ test('問題ページは 画像→画像下広告→問題文→広告→ヒン�
   assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1);
 });
 
-test('問題文の頭にカテゴリの説明の一文が入る（計算クイズ）', async () => {
+test('問題文の頭にジャンル共通の定型導入文を出さない（NOBU 12/25）', async () => {
   const { response } = await fetchWithLog('/quiz/arithmetic-quiz/stub-brackets');
   assert.equal(response.status, 200);
   const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '');
   const problem = html.indexOf('>問題</h2>');
-  const intro = html.indexOf('計算クイズは、算数の計算の決まりどおりに式を解いて');
   const body = html.indexOf('式の答えを求めてください。', problem);
-  assert.ok(problem >= 0 && intro > problem && body > intro, '一文が問題文の頭にない ' + JSON.stringify({ problem, intro, body, around: html.slice(problem, problem + 600) }));
-  assert.equal([...html.matchAll(/計算クイズは、算数の計算の決まりどおり/g)].length, 1);
+  assert.ok(problem >= 0 && body > problem, '問題文が問題見出しの後にない');
+  // 以前入れていたジャンル共通の定型文（計算クイズ・マッチ棒クイズなど）が出ていないこと
+  assert.doesNotMatch(html, /計算クイズは、算数の計算の決まりどおり/);
+  assert.doesNotMatch(html, /マッチ棒クイズは、マッチ棒で並べた式の棒を動かして/);
+  // 問題欄の中身が、定型文を挟まず記事本文から始まること
+  const sectionBody = html.slice(problem).match(/<div class="section-body[^"]*">([\s\S]*?)<\/div>/);
+  const firstText = sectionBody ? sectionBody[1].replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '').trim() : '';
+  assert.ok(firstText.startsWith('式の答えを求めてください。'), '問題欄が本文から始まっていない ' + JSON.stringify(firstText.slice(0, 200)));
 });
 
 test('魔方陣のような複数行の盤面も問題文に出さない', async () => {
