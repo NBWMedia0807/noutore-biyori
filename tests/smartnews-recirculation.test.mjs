@@ -9,7 +9,9 @@ import {
   SMARTNEWS_RECIRCULATION_CONTENT,
   allocateRecirculationSlots,
   buildRecirculationUrl,
+  centerRect4x3,
   escapeHtmlAttr,
+  isDaily7Slug,
   isMatchstickSlug,
 } from '../src/lib/rss/smartnewsRecirculation.js';
 
@@ -270,4 +272,66 @@ test('escapeHtmlAttr は属性を閉じてしまう " も潰す', () => {
   assert.equal(escapeHtmlAttr('a&b"c'), 'a&amp;b&quot;c');
   assert.equal(escapeHtmlAttr(null), '');
   assert.equal(escapeHtmlAttr(undefined), '');
+});
+
+// ── 今日の厳選7問を広告枠の1つ目に出す（2026-12-25 NOBU 相談） ──────────
+const daily7Quiz = {
+  _type: 'quiz',
+  slug: 'daily7-quiz/2026-12-26',
+  title: '【12月26日】今日の厳選7問、全問正解できる？',
+  categorySlug: 'daily7-quiz',
+};
+
+test('厳選7問があるとき、広告枠の1つ目に入り2つ目はいつもの記事', () => {
+  const { adSlots, bodyLinks, relatedSlots } = allocateRecirculationSlots({
+    article: { slug: 'kanji-0' },
+    categoryPool: categoryQuizzes(8),
+    matchstickPool: categoryQuizzes(8, `${MATCHSTICK_SLUG_PREFIX}article/`),
+    globalPool: categoryQuizzes(8, 'global'),
+    daily7: daily7Quiz,
+  });
+  assert.equal(adSlots.length, AD_SLOT_COUNT);
+  assert.equal(adSlots[0].slug, daily7Quiz.slug);
+  assert.equal(adSlots[1].slug, 'kanji-1');
+  // 本文末と関連記事枠は今までどおり（厳選7問は入らない）
+  assert.deepEqual(bodyLinks.map((q) => q.slug), ['kanji-2', 'kanji-3', 'kanji-4']);
+  assert.ok(relatedSlots.every((q) => !isDaily7Slug(q.slug)));
+});
+
+test('マッチ棒記事でも厳選7問が1つ目、2つ目は新しいマッチ棒', () => {
+  const ms = categoryQuizzes(10, `${MATCHSTICK_SLUG_PREFIX}article/`);
+  const { adSlots, bodyLinks } = allocateRecirculationSlots({
+    article: { slug: ms[0].slug },
+    matchstickPool: ms,
+    globalPool: categoryQuizzes(8, 'global'),
+    daily7: daily7Quiz,
+  });
+  assert.deepEqual(adSlots.map((q) => q.slug), [daily7Quiz.slug, ms[1].slug]);
+  assert.equal(bodyLinks[0].slug, ms[2].slug);
+});
+
+test('厳選7問が無い・使えないときは今までどおり2枠ともいつもの記事', () => {
+  const input = {
+    article: { slug: 'kanji-0' },
+    categoryPool: categoryQuizzes(8),
+    matchstickPool: categoryQuizzes(8, `${MATCHSTICK_SLUG_PREFIX}article/`),
+  };
+  const before = allocateRecirculationSlots(input);
+  for (const daily7 of [null, undefined, { slug: 'daily7-quiz/2026-12-26' }, { slug: 'kanji-9', title: 'x' }]) {
+    assert.deepEqual(allocateRecirculationSlots({ ...input, daily7 }), before);
+  }
+});
+
+test('厳選7問の枠は計測の印を分ける', () => {
+  assert.equal(SMARTNEWS_RECIRCULATION_CONTENT.sponsoredLinkDaily7, 'sponsoredlink-daily7');
+  const url = buildRecirculationUrl(daily7Quiz, SMARTNEWS_RECIRCULATION_CONTENT.sponsoredLinkDaily7, { buildQuizUrl });
+  assert.ok(url.startsWith('https://noutorebiyori.com/quiz/daily7-quiz/2026-12-26?'));
+  assert.ok(url.includes('utm_content=sponsoredlink-daily7'));
+  assert.ok(url.includes('utm_medium=recirculation'));
+});
+
+test('16:9 の真ん中を 4:3 で切り抜く範囲', () => {
+  assert.equal(centerRect4x3({ width: 1280, height: 720 }), '160,0,960,720');
+  assert.equal(centerRect4x3({ width: 640, height: 480 }), '0,0,640,480');
+  assert.equal(centerRect4x3({}), null);
 });
