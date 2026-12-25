@@ -374,3 +374,40 @@ test('同カテゴリのプールが浅い記事でも回遊枠が8枠埋まる'
   assert.equal(ad.length + body.length + related.length, 8, 'post の回遊枠が8枠になっていない');
   assert.ok(item.includes('<h3>関連記事</h3>'));
 });
+
+
+// ── 今日の厳選7問を広告枠の1つ目に（2026-12-25 NOBU 相談） ──────────
+test('公開ずみの厳選7問があると、広告枠の1つ目が厳選7問になる（記事としては配信しない）', async () => {
+  const stub = await import('$lib/sanity.server.js');
+  stub.setSmartnewsDaily7Fixture({
+    _type: 'quiz',
+    title: '【12月26日】今日の厳選7問、全問正解できる？',
+    slug: 'daily7-quiz/2026-12-26',
+    categorySlug: 'daily7-quiz',
+    thumbUrl: 'https://cdn.sanity.io/images/quljge22/production/abc-1280x720.png',
+    thumbDimensions: { width: 1280, height: 720 },
+  });
+  try {
+    const xml = await fetchFeed();
+    const items = itemBlocks(xml);
+    assert.ok(items.length > 0);
+    for (const [index, item] of items.entries()) {
+      assert.ok(!linkOf(item).includes('/daily7-quiz/'), `item[${index}] に厳選7問の記事が入っている`);
+      const ads = [...item.matchAll(/<snf:sponsoredLink link="([^"]+)" thumbnail="([^"]+)" title="([^"]+)"/g)];
+      assert.equal(ads.length, 2, `item[${index}] の広告枠が2つでない`);
+      const first = new URL(ads[0][1].replaceAll('&amp;', '&'));
+      assert.equal(first.pathname, '/quiz/daily7-quiz/2026-12-26');
+      assert.equal(first.searchParams.get('utm_content'), 'sponsoredlink-daily7');
+      const thumb = new URL(ads[0][2].replaceAll('&amp;', '&'));
+      assert.equal(thumb.searchParams.get('rect'), '160,0,960,720');
+      assert.equal(thumb.searchParams.get('w'), '640');
+      assert.equal(thumb.searchParams.get('h'), '480');
+      assert.equal(ads[0][3], '【12月26日】今日の厳選7問、全問正解できる？');
+      const second = new URL(ads[1][1].replaceAll('&amp;', '&'));
+      assert.ok(!second.pathname.includes('daily7'), `item[${index}] の2つ目も厳選7問になっている`);
+      assert.equal(second.searchParams.get('utm_content'), 'sponsoredlink');
+    }
+  } finally {
+    stub.setSmartnewsDaily7Fixture(null);
+  }
+});

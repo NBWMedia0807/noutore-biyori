@@ -29,6 +29,8 @@ export const SMARTNEWS_RECIRCULATION_UTM = {
 /** 回遊枠のどこから来たかを表す utm_content。枠ごとのクリック数を比較するために使う。 */
 export const SMARTNEWS_RECIRCULATION_CONTENT = {
   sponsoredLink: 'sponsoredlink',
+  // 広告枠の1つ目に出す「今日の厳選7問」（2026-12-25 NOBU 相談）。ほかの広告枠と分けて数える
+  sponsoredLinkDaily7: 'sponsoredlink-daily7',
   bodyLink: 'bodylink',
   relatedLink: 'relatedlink',
 };

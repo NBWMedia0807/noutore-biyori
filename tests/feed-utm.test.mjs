@@ -128,7 +128,7 @@ test('SmartNews 回遊枠は smartnews / recirculation で枠ごとに utm_conte
   assert.equal(SMARTNEWS_RECIRCULATION_UTM.medium, 'recirculation');
 
   const contents = Object.values(SMARTNEWS_RECIRCULATION_CONTENT);
-  assert.deepEqual(contents, ['sponsoredlink', 'bodylink', 'relatedlink']);
+  assert.deepEqual(contents, ['sponsoredlink', 'sponsoredlink-daily7', 'bodylink', 'relatedlink']);
   assert.equal(new Set(contents).size, contents.length, '枠ごとに別の値になっている');
 
   const url = new URL(

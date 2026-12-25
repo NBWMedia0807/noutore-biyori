@@ -14,6 +14,7 @@
 //
 // ── 枠の内訳（合計8枠） ─────────────────────────────────
 //   snf:sponsoredLink  2枠  サムネイル付き。広告枠として最も目立つ
+//                           1つ目は公開ずみの最新の「今日の厳選7問」（あれば）
 //   本文末テキストリンク 3枠  画像なし。SmartFormat ガイドラインで最大3本・テキストのみ
 //   snf:relatedLink    3枠  サムネイル付き。マッチ棒クイズの「推し枠」に固定する
 //
@@ -82,6 +83,13 @@ export const buildRecirculationUrl = (quiz, content, { buildQuizUrl, fallbackCat
     content,
   });
 
+/** 今日の厳選7問のスラッグ接頭辞（daily7-quiz/2026-12-26 の形）。 */
+export const DAILY7_SLUG_PREFIX = 'daily7-quiz/';
+
+/** 今日の厳選7問かどうか。広告枠の1つ目に固定して出す（2026-12-25 NOBU 相談）。 */
+export const isDaily7Slug = (slug) =>
+  typeof slug === 'string' && slug.startsWith(DAILY7_SLUG_PREFIX);
+
 /** 枠に出せる記事か（リンクとタイトルが揃っているか）。 */
 const isUsable = (quiz) =>
   Boolean(quiz) && typeof quiz.slug === 'string' && quiz.slug !== '' && Boolean(quiz.title);
@@ -116,6 +124,7 @@ export const allocateRecirculationSlots = ({
   categoryPool = [],
   matchstickPool = [],
   globalPool = [],
+  daily7 = null,
 } = {}) => {
   const used = new Set();
   if (typeof article?.slug === 'string' && article.slug) {
@@ -145,16 +154,39 @@ export const allocateRecirculationSlots = ({
     return slots;
   };
 
+  // 広告枠の1つ目は、公開ずみの最新の「今日の厳選7問」（渡されたときだけ）。
+  // 無いとき・使えないときは今までどおり2枠ともふつうの記事で埋める。
+  const featured =
+    isUsable(daily7) && isDaily7Slug(daily7.slug) && !used.has(daily7.slug) ? [daily7] : [];
+  featured.forEach((quiz) => used.add(quiz.slug));
+
   if (isMatchstickSlug(article?.slug)) {
     // マッチ棒記事: 同じプールから通しで取るので 1-2 / 3-5 / 6-8 になる
-    const adSlots = fillSlots(AD_SLOT_COUNT, matchstickPool, globalPool);
+    const adSlots = [...featured, ...fillSlots(AD_SLOT_COUNT - featured.length, matchstickPool, globalPool)];
     const bodyLinks = fillSlots(BODY_LINK_COUNT, matchstickPool, globalPool);
     const relatedSlots = fillSlots(RELATED_SLOT_COUNT, matchstickPool, globalPool);
     return { adSlots, bodyLinks, relatedSlots };
   }
 
   const relatedSlots = fillSlots(RELATED_SLOT_COUNT, matchstickPool, categoryPool, globalPool);
-  const adSlots = fillSlots(AD_SLOT_COUNT, categoryPool, globalPool);
+  const adSlots = [...featured, ...fillSlots(AD_SLOT_COUNT - featured.length, categoryPool, globalPool)];
   const bodyLinks = fillSlots(BODY_LINK_COUNT, categoryPool, globalPool);
   return { adSlots, bodyLinks, relatedSlots };
+};
+
+/**
+ * 16:9 の画像から、真ん中を 4:3 で切り抜く範囲（Sanity の rect=x,y,w,h）。
+ * SmartNews の広告枠のサムネイルは 4:3（推奨 320×240）で、16:9 のまま渡すと左右が切れるため、
+ * 厳選7問のサムネ（真ん中に文字・左右に問題カード）は文字が残るよう自分で真ん中を切り抜いて渡す。
+ *
+ * @param {{ width?: number, height?: number }} [dimensions]
+ * @returns {string | null} 'x,y,w,h'。寸法が分からないときは null
+ */
+export const centerRect4x3 = (dimensions) => {
+  const w = Math.round(Number(dimensions?.width));
+  const h = Math.round(Number(dimensions?.height));
+  if (!(w > 0 && h > 0)) return null;
+  const cropW = Math.min(w, Math.round((h * 4) / 3));
+  const cropH = Math.min(h, Math.round((w * 3) / 4));
+  return `${Math.round((w - cropW) / 2)},${Math.round((h - cropH) / 2)},${cropW},${cropH}`;
 };

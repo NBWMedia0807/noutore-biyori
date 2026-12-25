@@ -5,7 +5,11 @@ import {
 	RSS_SMARTNEWS_OTHERS_QUERY
 } from '$lib/queries/rssSmartnews.groq';
 import { portableTextToHtml } from '$lib/utils/portableText';
-import { QUIZ_FEED_SAFE_FILTER } from '$lib/queries/quizVisibility.js';
+import {
+	EXCLUDE_NULL_TEXT_FILTER,
+	QUIZ_FEED_SAFE_FILTER,
+	QUIZ_PUBLISHED_FILTER
+} from '$lib/queries/quizVisibility.js';
 import { buildSmartViewAnalyticsSnippet } from '$lib/rss/feedAnalytics.js';
 import { dedupeBySlug, selectSmartnewsItems } from '$lib/rss/feedSlots.js';
 import { resizeSanityThumbnail } from '$lib/rss/thumbnailUrl.js';
@@ -14,6 +18,8 @@ import {
 	SMARTNEWS_RECIRCULATION_CONTENT,
 	allocateRecirculationSlots,
 	buildRecirculationUrl,
+	centerRect4x3,
+	isDaily7Slug,
 	escapeHtmlAttr
 } from '$lib/rss/smartnewsRecirculation.js';
 
@@ -48,6 +54,40 @@ const matchstickQuizzesQuery = /* groq */ `*[
   && string::startsWith(slug.current, "${MATCHSTICK_SLUG_PREFIX}")
   ${QUIZ_FEED_SAFE_FILTER}
 ] | order(publishedAt desc)[0...12]${RECIRCULATION_PROJECTION}`;
+
+// 公開ずみの最新の「今日の厳選7問」。記事下の広告枠の1つ目に出す（2026-12-25 NOBU 相談）。
+// 記事そのものは SmartNews に配信しない（各 item の除外はそのまま）。公開時刻前の記事・見本は出さない。
+const latestDaily7Query = /* groq */ `*[
+  _type == "quiz"
+  && quizType == "daily7"
+  && string::startsWith(slug.current, "daily7-quiz/")
+  && !(_id in path("drafts.**"))
+  && defined(publishedAt) && publishedAt <= now()
+  && coalesce(reviewStatus, "approved") == "approved"
+  ${QUIZ_PUBLISHED_FILTER}
+  && ${EXCLUDE_NULL_TEXT_FILTER}
+] | order(publishedAt desc)[0]{
+  _type,
+  title,
+  "slug": slug.current,
+  "categorySlug": category->slug.current,
+  "thumbUrl": problemImage.asset->url,
+  "thumbDimensions": problemImage.asset->metadata.dimensions
+}`;
+
+// 厳選7問の広告枠サムネイル。真ん中を 4:3 で切り抜いて、文字が切れないようにする。
+const daily7ThumbnailUrl = (quiz) => {
+	const url = quiz?.thumbUrl;
+	if (!url) return '';
+	const rect = centerRect4x3(quiz.thumbDimensions);
+	const params = new URLSearchParams();
+	if (rect) params.set('rect', rect);
+	params.set('w', '640');
+	params.set('h', '480');
+	params.set('fm', 'jpg');
+	params.set('q', '85');
+	return `${url}?${params.toString()}`;
+};
 
 // クイズの canonical URL（カテゴリ別 URL）を生成するヘルパー。
 // サイト側 (/quiz/[...slug]) は単一セグメントのスラッグを
@@ -129,12 +169,14 @@ export async function GET({ request }) {
 		// 並列でデータを取得。
 		// 配信する記事はマッチ棒と他カテゴリを別々に取る。30枠の配分は feedSlots.js が決める
 		// （以前は GROQ の並び替えだけで決めており、マッチ棒が30枠すべてを占めていた）。
-		const [matchstickArticles, otherArticles, globalLatestQuizzes, matchstickQuizzes] =
+		const [matchstickArticles, otherArticles, globalLatestQuizzes, matchstickQuizzes, latestDaily7] =
 			await Promise.all([
 				client.fetch(RSS_SMARTNEWS_MATCHSTICK_QUERY),
 				client.fetch(RSS_SMARTNEWS_OTHERS_QUERY),
 				client.fetch(globalLatestQuizzesQuery),
-				client.fetch(matchstickQuizzesQuery)
+				client.fetch(matchstickQuizzesQuery),
+				// 取れなくてもフィードは止めない（広告枠は今までどおりの2本になる）
+				client.fetch(latestDaily7Query).catch(() => null)
 			]);
 
 		if (!matchstickArticles?.length && !otherArticles?.length) {
@@ -168,7 +210,8 @@ export async function GET({ request }) {
 				article,
 				categoryPool: article.relatedLinks,
 				matchstickPool: matchstickQuizzes,
-				globalPool: globalLatestQuizzes
+				globalPool: globalLatestQuizzes,
+				daily7: latestDaily7 && daily7ThumbnailUrl(latestDaily7) ? latestDaily7 : null
 			});
 
 			// 記事URL（クイズはカテゴリ別 canonical URL を使用）
@@ -257,13 +300,17 @@ export async function GET({ request }) {
 			// 広告枠の生成（サムネイル付き・記事下で最も目立つ枠）
 			const advertisementLinks = adSlots
 				.map((quiz) => {
+					const daily7 = isDaily7Slug(quiz.slug);
 					const link = recirculationUrl(
 						quiz,
-						SMARTNEWS_RECIRCULATION_CONTENT.sponsoredLink,
+						daily7
+							? SMARTNEWS_RECIRCULATION_CONTENT.sponsoredLinkDaily7
+							: SMARTNEWS_RECIRCULATION_CONTENT.sponsoredLink,
 						article.category?.slug
 					);
-					const thumbnailUrl =
-						resizeSanityThumbnail(getImageUrl(quiz.problemImage) || getImageUrl(quiz.mainImage)) || siteLogo;
+					const thumbnailUrl = daily7
+						? daily7ThumbnailUrl(quiz)
+						: resizeSanityThumbnail(getImageUrl(quiz.problemImage) || getImageUrl(quiz.mainImage)) || siteLogo;
 					const title = escapeXml(quiz.title);
 					// UTM 付きURLには & が入るため、XML 属性としてエスケープする
 					return `<snf:sponsoredLink link="${escapeXml(link)}" thumbnail="${escapeXml(thumbnailUrl)}" title="${title}" advertiser="${siteTitle}"/>`;
