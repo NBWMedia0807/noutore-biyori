@@ -40,7 +40,7 @@
   };
 </script>
 
-<p class="heading"><span>お知らせ</span></p>
+<p class="heading">Googleのお気に入りに登録すると毎日届きます</p>
 {#if dismissed}
   <p class="sub done" role="status">今後は表示しません。</p>
 {:else}
@@ -59,23 +59,14 @@
 
 <style>
   .heading {
-    display: flex;
-    align-items: center;
-    gap: 14px;
+    display: block;
     width: 100%;
-    margin: 0 0 16px;
-    color: #6b7280;
-    font-size: 0.75rem;
+    margin: 0 0 12px;
+    color: #1f2937;
+    font-size: clamp(0.875rem, 4.2cqw, 1.05rem);
     font-weight: 700;
-    letter-spacing: 0.1em;
-  }
-
-  .heading::before,
-  .heading::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: #e2e5ea;
+    line-height: 1.5;
+    letter-spacing: 0;
   }
 
   .title {

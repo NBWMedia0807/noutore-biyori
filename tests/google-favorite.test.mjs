@@ -43,17 +43,36 @@ test('does not throw when storage is blocked', () => {
   assert.doesNotThrow(() => rememberGoogleFavorite(brokenStorage, 'dismissed'));
 });
 
-test('is placed on answer pages and daily7 page 2, not on problem pages', () => {
+test('is placed on answer pages above the explanation, question pages below the answer button, and daily7 page 2', () => {
   const answer = read('routes/quiz/[...slug]/answer/+page.svelte');
   assert.equal(answer.match(/<GoogleFavorite /g)?.length, 1);
-  assert.ok(answer.indexOf('class="answer-explanation"') < answer.indexOf('<GoogleFavorite '));
+  assert.ok(answer.indexOf('class="answer-image"') < answer.indexOf('<GoogleFavorite '));
+  assert.ok(answer.indexOf('class="image-ad"') < answer.indexOf('<GoogleFavorite '));
+  assert.ok(answer.indexOf('<GoogleFavorite ') < answer.indexOf('class="answer-explanation"'));
   assert.ok(answer.indexOf('<GoogleFavorite ') < answer.indexOf('class="next-challenge"'));
+  assert.match(answer, /source="answer_page"/);
+
+  const question = read('lib/components/QuizDetailPage.svelte');
+  assert.equal(question.match(/<GoogleFavorite /g)?.length, 1);
+  assert.ok(question.indexOf('正解ページへ進む') < question.indexOf('<GoogleFavorite '));
+  assert.ok(question.indexOf('<GoogleFavorite ') < question.indexOf('class="cta-ad-spacer"'));
+  assert.match(question, /source="question_page"/);
+  assert.match(question, /<GoogleFavorite source="question_page" spaced \/>/);
 
   const daily7 = read('routes/quiz/daily7-quiz/[day]/[[page]]/+page.svelte');
   assert.match(daily7, /\{#if data\.page === 2\}\s*<GoogleFavorite /);
   assert.ok(daily7.indexOf('<GoogleFavorite ') < daily7.indexOf('class="cta-ad-spacer"'));
+  assert.match(daily7, /source="daily7_page2"/);
+});
 
-  assert.doesNotMatch(read('lib/components/QuizDetailPage.svelte'), /GoogleFavorite/);
+test('uses a benefit heading and keeps click/dismiss analytics', () => {
+  const content = read('lib/components/GoogleFavoriteContent.svelte');
+  assert.match(content, /Googleのお気に入りに登録すると毎日届きます/);
+  assert.doesNotMatch(content, /お知らせ/);
+  assert.match(content, /google_favorite_click/);
+  assert.match(content, /google_favorite_dismiss/);
+  assert.match(content, /今後表示しない/);
+  assert.match(content, /publisher\.js|placeButton/);
 });
 
 test('keeps auto ads out of the box', () => {
