@@ -5,10 +5,11 @@
 </script>
 
 <script>
-  // 正解ページの解説の下と、厳選7問の第7問のあとに置く。問題ページには置かない（NOBU 12/25）。
+  // 正解ページは正解画像の下・解説の上、問題ページは「正解ページへ進む」の下、
+  // 厳選7問は第7問のあとに置く（NOBU 12/26）。
   //
-  // 中身は shadow DOM に入れる。ふつうに置くと、AdSense の自動広告が「お知らせ」の見出しと
-  // 案内文の間に差し込まれ、広告がお知らせに見えるため（12/25 の本番で2ページとも起きた）。
+  // 中身は shadow DOM に入れる。ふつうに置くと、AdSense の自動広告が見出しと
+  // 案内文の間に差し込まれ、広告が案内に見えるため（12/25 の本番で2ページとも起きた）。
   // google-anno-skip は文中リンク（ad intents）だけの指定で、自動広告は止められない。
   import { mount, onDestroy, onMount, tick, unmount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
@@ -153,7 +154,7 @@
     align-items: center;
     box-sizing: border-box;
     width: 100%;
-    min-height: 197px;
+    min-height: 214px;
     margin-block: 12px;
     border-bottom: 1px solid #e2e5ea;
     text-align: center;

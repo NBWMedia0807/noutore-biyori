@@ -122,6 +122,11 @@
     <AdSense slot="4170928887" minHeight={250} showLabel />
   </div>
 
+  <!-- 正解画像と広告枠の下、解説の上。広告とは favorite-slot の余白で離す -->
+  <div class="favorite-slot">
+    <GoogleFavorite source="answer_page" />
+  </div>
+
   {#if answerHtml}
     <section class="answer-explanation">
       <div class="section-header">
@@ -132,8 +137,6 @@
   {/if}
 
   <p class="answer-note">※複数の正解を持つ場合もございます。あくまでも一例のご紹介に留まることを、ご了承ください。</p>
-
-  <GoogleFavorite source="answer_page" />
 
   {#if nextChallenge}
     <section class="next-challenge">
@@ -251,6 +254,16 @@
   .answer-image + .image-ad {
     /* ページの gap（最小20px）と合わせ、画像から48px以上空ける */
     padding-top: 28px;
+  }
+
+  /* 広告枠と解説のあいだ。自動広告が案内の箱に寄らないよう、上下に余白を足す */
+  .favorite-slot {
+    padding-block: 8px;
+  }
+
+  .favorite-slot:not(:has(.google-favorite)) {
+    display: none;
+    padding: 0;
   }
 
   .answer-image {

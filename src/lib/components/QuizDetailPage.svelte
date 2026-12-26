@@ -4,6 +4,7 @@
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
   import InlineCta from '$lib/components/InlineCta.svelte';
   import AdSense from '$lib/components/AdSense.svelte';
+  import GoogleFavorite from '$lib/components/GoogleFavorite.svelte';
   import { quizHref, quizAnswerHref } from '$lib/utils/quizLinks.js';
 
   export let data;
@@ -293,6 +294,11 @@
     </nav>
   </section>
 
+  <!-- 正解ボタンの下。問題を読む・正解へ進む操作とは離し、下の広告とも余白で分ける -->
+  <div class="favorite-slot">
+    <GoogleFavorite source="question_page" spaced />
+  </div>
+
   <!-- 誤クリック対策: ボタンと後続の広告の間に余白を確保 -->
   <div class="cta-ad-spacer" aria-hidden="true"></div>
 
@@ -409,6 +415,11 @@
   .cta-ad-spacer {
     min-height: 48px;
     border-top: 1px solid #dce0e5;
+  }
+
+  /* 正解ボタンの下。下の広告とは cta-ad-spacer で離す */
+  .favorite-slot {
+    padding-block: 4px;
   }
 
   /* 行やボタンの近くの広告枠。上下に余白を確保し、未表示時の負マージン（トルツメ）も
