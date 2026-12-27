@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  GOOGLE_FAVORITE_ANDROID_CHROME_INTENT,
   GOOGLE_FAVORITE_ANDROID_IN_APP_HINT,
   GOOGLE_FAVORITE_HIDDEN_CLASS,
   GOOGLE_FAVORITE_IOS_IN_APP_HINT,
@@ -12,7 +11,7 @@ import {
   isGoogleFavoriteHidden,
   isIosInAppBrowser,
   rememberGoogleFavorite,
-  resolveGoogleFavoriteOpen,
+  resolveGoogleFavoriteHint,
   syncGoogleFavoriteHiddenClass,
 } from '../src/lib/google-favorite.js';
 
@@ -47,13 +46,6 @@ test('opens the Google favorites tool with the production domain', () => {
   assert.equal(url.searchParams.get('q'), 'noutorebiyori.com');
 });
 
-test('builds the Android Chrome intent URL for the same favorites page', () => {
-  assert.equal(
-    GOOGLE_FAVORITE_ANDROID_CHROME_INTENT,
-    'intent://www.google.com/preferences/favorites?q=noutorebiyori.com#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fwww.google.com%2Fpreferences%2Ffavorites%3Fq%3Dnoutorebiyori.com;end'
-  );
-});
-
 test('detects Android in-app browsers without treating Chrome as one', () => {
   assert.equal(isAndroidInAppBrowser(SMARTNEWS_ANDROID), true);
   assert.equal(isAndroidInAppBrowser(ANDROID_WEBVIEW), true);
@@ -75,34 +67,32 @@ test('detects iOS in-app browsers and leaves Safari unchanged', () => {
   assert.equal(isIosInAppBrowser(CHROME_ANDROID), false);
 });
 
-test('keeps the official https flow on Chrome and Safari', () => {
+test('keeps Chrome and Safari without the in-app hint', () => {
   for (const userAgent of [CHROME_ANDROID, SAFARI_IOS, '']) {
-    const open = resolveGoogleFavoriteOpen({ userAgent, search: '' });
-    assert.equal(open.href, GOOGLE_FAVORITE_URL);
-    assert.equal(open.hint, '');
-    assert.equal(open.skipOfficialButton, false);
-    assert.equal(open.openInNewTab, true);
+    assert.equal(resolveGoogleFavoriteHint({ userAgent, search: '' }), '');
   }
 });
 
-test('sends Android in-app taps to Chrome and shows the fallback hint', () => {
-  const open = resolveGoogleFavoriteOpen({
-    userAgent: SMARTNEWS_ANDROID,
-    search: '?utm_source=smartnews',
-  });
-  assert.equal(open.href, GOOGLE_FAVORITE_ANDROID_CHROME_INTENT);
-  assert.equal(open.hint, GOOGLE_FAVORITE_ANDROID_IN_APP_HINT);
-  assert.equal(open.skipOfficialButton, true);
-  assert.equal(open.openInNewTab, false);
+test('shows the Android in-app hint and keeps the https favorites URL', () => {
+  assert.equal(
+    resolveGoogleFavoriteHint({
+      userAgent: SMARTNEWS_ANDROID,
+      search: '?utm_source=smartnews',
+    }),
+    GOOGLE_FAVORITE_ANDROID_IN_APP_HINT
+  );
+  assert.equal(
+    resolveGoogleFavoriteHint({ userAgent: CHROME_ANDROID, search: '?utm_source=smartnews' }),
+    GOOGLE_FAVORITE_ANDROID_IN_APP_HINT
+  );
+  assert.equal(new URL(GOOGLE_FAVORITE_URL).protocol, 'https:');
 });
 
-test('keeps the https favorites link on iOS in-app browsers and shows the Safari hint', () => {
-  const open = resolveGoogleFavoriteOpen({ userAgent: SMARTNEWS_IOS, search: '' });
-  assert.equal(open.href, GOOGLE_FAVORITE_URL);
-  assert.equal(open.hint, GOOGLE_FAVORITE_IOS_IN_APP_HINT);
-  assert.equal(open.skipOfficialButton, true);
-  assert.equal(open.openInNewTab, true);
-  assert.doesNotMatch(open.href, /intent:|x-safari-|googlechrome/i);
+test('shows the Safari hint on iOS in-app browsers', () => {
+  assert.equal(
+    resolveGoogleFavoriteHint({ userAgent: SMARTNEWS_IOS, search: '' }),
+    GOOGLE_FAVORITE_IOS_IN_APP_HINT
+  );
 });
 
 test('hides only after the reader explicitly dismissed it', () => {
@@ -185,11 +175,15 @@ test('uses a benefit heading and keeps click/dismiss analytics', () => {
   assert.match(content, /publisher\.js|placeButton/);
   assert.match(content, /お気に入りに追加/);
   assert.match(content, /officialReady/);
-  assert.match(content, /resolveGoogleFavoriteOpen/);
-  assert.match(content, /GOOGLE_FAVORITE_ANDROID_IN_APP_HINT|inAppHint/);
-  assert.match(content, /intent:/);
-  assert.doesNotMatch(content, /setTimeout\([^)]*location/);
+  assert.match(content, /resolveGoogleFavoriteHint/);
+  assert.match(content, /inAppHint/);
+  assert.match(content, /href=\{GOOGLE_FAVORITE_URL\}/);
+  assert.match(content, /placeButton/);
+  assert.doesNotMatch(content, /intent:/);
   assert.doesNotMatch(content, /x-safari-/);
+  const lib = read('lib/google-favorite.js');
+  assert.doesNotMatch(lib, /intent:/);
+  assert.match(lib, /GOOGLE_FAVORITE_URL/);
 });
 
 test('renders the box immediately and keeps auto ads out of it', () => {

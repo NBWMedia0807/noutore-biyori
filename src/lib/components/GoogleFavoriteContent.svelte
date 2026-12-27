@@ -8,7 +8,7 @@
   import {
     GOOGLE_FAVORITE_URL,
     rememberGoogleFavorite,
-    resolveGoogleFavoriteOpen
+    resolveGoogleFavoriteHint,
   } from '$lib/google-favorite.js';
 
   /** 計測用の置き場所の名前 */
@@ -22,45 +22,23 @@
   let cleanup;
   let dismissed = false;
   let officialReady = false;
-  // サーバー HTML と通常ブラウザは従来どおり。判定は描画後にだけ行い、キャッシュを分けない。
-  let openHref = GOOGLE_FAVORITE_URL;
+  // サーバー HTML と通常ブラウザは従来どおり。案内の出し分けだけ描画後に行う。
   let inAppHint = '';
-  let skipOfficialButton = false;
-  let openInNewTab = true;
-
-  const applyBrowserOpen = () => {
-    if (typeof navigator === 'undefined' || typeof location === 'undefined') return;
-    const next = resolveGoogleFavoriteOpen({
-      userAgent: navigator.userAgent,
-      search: location.search
-    });
-    openHref = next.href;
-    inAppHint = next.hint;
-    skipOfficialButton = next.skipOfficialButton;
-    openInNewTab = next.openInNewTab;
-  };
 
   onMount(() => {
-    applyBrowserOpen();
-    // アプリ内ブラウザでは publisher.js の WebView 内遷移に任せず、自前のリンクで開く
-    if (!skipOfficialButton) {
-      cleanup = placeButton?.(slot, () => (officialReady = true));
+    if (typeof navigator !== 'undefined' && typeof location !== 'undefined') {
+      inAppHint = resolveGoogleFavoriteHint({
+        userAgent: navigator.userAgent,
+        search: location.search,
+      });
     }
+    cleanup = placeButton?.(slot, () => (officialReady = true));
   });
   onDestroy(() => cleanup?.());
 
   const remember = () => {
     rememberGoogleFavorite(storage, 'opened');
     sendEvent('google_favorite_click', { source });
-  };
-
-  const handleFavoriteClick = (event) => {
-    remember();
-    // Android の intent は同じ画面のタップ遷移にする。自動では飛ばさない。
-    if (!openInNewTab && typeof openHref === 'string' && openHref.startsWith('intent:')) {
-      event.preventDefault();
-      window.location.href = openHref;
-    }
   };
 
   const handleSlotClick = (event) => {
@@ -82,25 +60,17 @@
   <p class="title"><span>脳トレ日和を</span><span>Googleのお気に入りに</span></p>
   <p class="sub">新しい問題を見つけやすくなります</p>
   {#if !officialReady}
-    <a
-      class="link"
-      href={openHref}
-      target={openInNewTab ? '_blank' : undefined}
-      rel={openInNewTab ? 'noopener' : undefined}
-      on:click={handleFavoriteClick}
-    >
+    <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
       お気に入りに追加
     </a>
   {/if}
-  {#if !skipOfficialButton}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div
-      class="button"
-      class:waiting={!officialReady}
-      bind:this={slot}
-      on:click={handleSlotClick}
-    ></div>
-  {/if}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div
+    class="button"
+    class:waiting={!officialReady}
+    bind:this={slot}
+    on:click={handleSlotClick}
+  ></div>
   {#if inAppHint}
     <p class="hint">{inAppHint}</p>
   {/if}
