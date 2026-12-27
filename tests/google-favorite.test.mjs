@@ -2,13 +2,30 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  GOOGLE_FAVORITE_ANDROID_CHROME_INTENT,
+  GOOGLE_FAVORITE_ANDROID_IN_APP_HINT,
   GOOGLE_FAVORITE_HIDDEN_CLASS,
+  GOOGLE_FAVORITE_IOS_IN_APP_HINT,
   GOOGLE_FAVORITE_KEY,
   GOOGLE_FAVORITE_URL,
+  isAndroidInAppBrowser,
   isGoogleFavoriteHidden,
+  isIosInAppBrowser,
   rememberGoogleFavorite,
-  syncGoogleFavoriteHiddenClass
+  resolveGoogleFavoriteOpen,
+  syncGoogleFavoriteHiddenClass,
 } from '../src/lib/google-favorite.js';
+
+const CHROME_ANDROID =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Mobile Safari/537.36';
+const SAFARI_IOS =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const SMARTNEWS_ANDROID =
+  'Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.0.0 Mobile Safari/537.36 SmartNews/25.3.0';
+const ANDROID_WEBVIEW =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.0.0 Mobile Safari/537.36';
+const SMARTNEWS_IOS =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 SmartNews/25.3.0';
 
 const memoryStorage = () => {
   const map = new Map();
@@ -20,7 +37,7 @@ const brokenStorage = {
   },
   setItem: () => {
     throw new Error('denied');
-  }
+  },
 };
 const read = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 
@@ -28,6 +45,64 @@ test('opens the Google favorites tool with the production domain', () => {
   const url = new URL(GOOGLE_FAVORITE_URL);
   assert.equal(url.origin + url.pathname, 'https://www.google.com/preferences/favorites');
   assert.equal(url.searchParams.get('q'), 'noutorebiyori.com');
+});
+
+test('builds the Android Chrome intent URL for the same favorites page', () => {
+  assert.equal(
+    GOOGLE_FAVORITE_ANDROID_CHROME_INTENT,
+    'intent://www.google.com/preferences/favorites?q=noutorebiyori.com#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fwww.google.com%2Fpreferences%2Ffavorites%3Fq%3Dnoutorebiyori.com;end'
+  );
+});
+
+test('detects Android in-app browsers without treating Chrome as one', () => {
+  assert.equal(isAndroidInAppBrowser(SMARTNEWS_ANDROID), true);
+  assert.equal(isAndroidInAppBrowser(ANDROID_WEBVIEW), true);
+  assert.equal(isAndroidInAppBrowser(`${CHROME_ANDROID} Line/14.0.0`), true);
+  assert.equal(isAndroidInAppBrowser(`${CHROME_ANDROID} FBAN/FB4A;FBAV/10.0`), true);
+  assert.equal(isAndroidInAppBrowser(`${CHROME_ANDROID} Instagram 300.0.0.0`), true);
+  assert.equal(isAndroidInAppBrowser(CHROME_ANDROID, '?utm_source=smartnews'), true);
+  assert.equal(isAndroidInAppBrowser(CHROME_ANDROID, 'utm_source=SmartNews'), true);
+  assert.equal(isAndroidInAppBrowser(CHROME_ANDROID), false);
+  assert.equal(isAndroidInAppBrowser(CHROME_ANDROID, '?utm_source=gunosy'), false);
+  assert.equal(isAndroidInAppBrowser(SAFARI_IOS, '?utm_source=smartnews'), false);
+  assert.equal(isAndroidInAppBrowser('', '?utm_source=smartnews'), false);
+});
+
+test('detects iOS in-app browsers and leaves Safari unchanged', () => {
+  assert.equal(isIosInAppBrowser(SMARTNEWS_IOS), true);
+  assert.equal(isIosInAppBrowser(`${SAFARI_IOS} Line/14.0.0`), true);
+  assert.equal(isIosInAppBrowser(SAFARI_IOS), false);
+  assert.equal(isIosInAppBrowser(CHROME_ANDROID), false);
+});
+
+test('keeps the official https flow on Chrome and Safari', () => {
+  for (const userAgent of [CHROME_ANDROID, SAFARI_IOS, '']) {
+    const open = resolveGoogleFavoriteOpen({ userAgent, search: '' });
+    assert.equal(open.href, GOOGLE_FAVORITE_URL);
+    assert.equal(open.hint, '');
+    assert.equal(open.skipOfficialButton, false);
+    assert.equal(open.openInNewTab, true);
+  }
+});
+
+test('sends Android in-app taps to Chrome and shows the fallback hint', () => {
+  const open = resolveGoogleFavoriteOpen({
+    userAgent: SMARTNEWS_ANDROID,
+    search: '?utm_source=smartnews',
+  });
+  assert.equal(open.href, GOOGLE_FAVORITE_ANDROID_CHROME_INTENT);
+  assert.equal(open.hint, GOOGLE_FAVORITE_ANDROID_IN_APP_HINT);
+  assert.equal(open.skipOfficialButton, true);
+  assert.equal(open.openInNewTab, false);
+});
+
+test('keeps the https favorites link on iOS in-app browsers and shows the Safari hint', () => {
+  const open = resolveGoogleFavoriteOpen({ userAgent: SMARTNEWS_IOS, search: '' });
+  assert.equal(open.href, GOOGLE_FAVORITE_URL);
+  assert.equal(open.hint, GOOGLE_FAVORITE_IOS_IN_APP_HINT);
+  assert.equal(open.skipOfficialButton, true);
+  assert.equal(open.openInNewTab, true);
+  assert.doesNotMatch(open.href, /intent:|x-safari-|googlechrome/i);
 });
 
 test('hides only after the reader explicitly dismissed it', () => {
@@ -55,8 +130,8 @@ test('syncs the hidden class from dismissed storage only', () => {
       toggle: (token, force) => {
         if (force) classes.add(token);
         else classes.delete(token);
-      }
-    }
+      },
+    },
   };
 
   const opened = memoryStorage();
@@ -110,6 +185,11 @@ test('uses a benefit heading and keeps click/dismiss analytics', () => {
   assert.match(content, /publisher\.js|placeButton/);
   assert.match(content, /お気に入りに追加/);
   assert.match(content, /officialReady/);
+  assert.match(content, /resolveGoogleFavoriteOpen/);
+  assert.match(content, /GOOGLE_FAVORITE_ANDROID_IN_APP_HINT|inAppHint/);
+  assert.match(content, /intent:/);
+  assert.doesNotMatch(content, /setTimeout\([^)]*location/);
+  assert.doesNotMatch(content, /x-safari-/);
 });
 
 test('renders the box immediately and keeps auto ads out of it', () => {
