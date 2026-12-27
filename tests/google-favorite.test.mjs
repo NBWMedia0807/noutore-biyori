@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  GOOGLE_FAVORITE_HIDDEN_CLASS,
   GOOGLE_FAVORITE_KEY,
   GOOGLE_FAVORITE_URL,
   isGoogleFavoriteHidden,
-  rememberGoogleFavorite
+  rememberGoogleFavorite,
+  syncGoogleFavoriteHiddenClass
 } from '../src/lib/google-favorite.js';
 
 const memoryStorage = () => {
@@ -28,22 +30,50 @@ test('opens the Google favorites tool with the production domain', () => {
   assert.equal(url.searchParams.get('q'), 'noutorebiyori.com');
 });
 
-test('stays hidden after the reader opened or dismissed it', () => {
-  for (const choice of ['opened', 'dismissed']) {
-    const storage = memoryStorage();
-    assert.equal(isGoogleFavoriteHidden(storage), false);
-    rememberGoogleFavorite(storage, choice);
-    assert.equal(storage.getItem(GOOGLE_FAVORITE_KEY), choice);
-    assert.equal(isGoogleFavoriteHidden(storage), true);
-  }
+test('hides only after the reader explicitly dismissed it', () => {
+  const opened = memoryStorage();
+  rememberGoogleFavorite(opened, 'opened');
+  assert.equal(opened.getItem(GOOGLE_FAVORITE_KEY), 'opened');
+  assert.equal(isGoogleFavoriteHidden(opened), false);
+
+  const dismissed = memoryStorage();
+  rememberGoogleFavorite(dismissed, 'dismissed');
+  assert.equal(dismissed.getItem(GOOGLE_FAVORITE_KEY), 'dismissed');
+  assert.equal(isGoogleFavoriteHidden(dismissed), true);
 });
 
 test('does not throw when storage is blocked', () => {
   assert.equal(isGoogleFavoriteHidden(brokenStorage), false);
   assert.doesNotThrow(() => rememberGoogleFavorite(brokenStorage, 'dismissed'));
+  assert.doesNotThrow(() => rememberGoogleFavorite(brokenStorage, 'opened'));
 });
 
-test('is placed on answer pages above the explanation, question pages below the answer button, and daily7 page 2', () => {
+test('syncs the hidden class from dismissed storage only', () => {
+  const classes = new Set();
+  const root = {
+    classList: {
+      toggle: (token, force) => {
+        if (force) classes.add(token);
+        else classes.delete(token);
+      }
+    }
+  };
+
+  const opened = memoryStorage();
+  rememberGoogleFavorite(opened, 'opened');
+  syncGoogleFavoriteHiddenClass(root, opened);
+  assert.equal(classes.has(GOOGLE_FAVORITE_HIDDEN_CLASS), false);
+
+  const dismissed = memoryStorage();
+  rememberGoogleFavorite(dismissed, 'dismissed');
+  syncGoogleFavoriteHiddenClass(root, dismissed);
+  assert.equal(classes.has(GOOGLE_FAVORITE_HIDDEN_CLASS), true);
+
+  syncGoogleFavoriteHiddenClass(root, brokenStorage);
+  assert.equal(classes.has(GOOGLE_FAVORITE_HIDDEN_CLASS), false);
+});
+
+test('is placed on answer pages, question pages, and both daily7 pages', () => {
   const answer = read('routes/quiz/[...slug]/answer/+page.svelte');
   assert.equal(answer.match(/<GoogleFavorite /g)?.length, 1);
   assert.ok(answer.indexOf('class="answer-image"') < answer.indexOf('<GoogleFavorite '));
@@ -51,6 +81,8 @@ test('is placed on answer pages above the explanation, question pages below the 
   assert.ok(answer.indexOf('<GoogleFavorite ') < answer.indexOf('class="answer-explanation"'));
   assert.ok(answer.indexOf('<GoogleFavorite ') < answer.indexOf('class="next-challenge"'));
   assert.match(answer, /source="answer_page"/);
+  assert.match(answer, /:global\(\.google-favorite\)/);
+  assert.match(answer, /html\.google-favorite-hidden/);
 
   const question = read('lib/components/QuizDetailPage.svelte');
   assert.equal(question.match(/<GoogleFavorite /g)?.length, 1);
@@ -60,9 +92,12 @@ test('is placed on answer pages above the explanation, question pages below the 
   assert.match(question, /<GoogleFavorite source="question_page" spaced \/>/);
 
   const daily7 = read('routes/quiz/daily7-quiz/[day]/[[page]]/+page.svelte');
-  assert.match(daily7, /\{#if data\.page === 2\}\s*<GoogleFavorite /);
-  assert.ok(daily7.indexOf('<GoogleFavorite ') < daily7.indexOf('class="cta-ad-spacer"'));
+  assert.equal(daily7.match(/<GoogleFavorite /g)?.length, 2);
+  assert.match(daily7, /source="daily7_page1"/);
   assert.match(daily7, /source="daily7_page2"/);
+  assert.ok(daily7.indexOf('4〜7問目にチャレンジ') < daily7.indexOf('source="daily7_page1"'));
+  assert.ok(daily7.indexOf('source="daily7_page1"') < daily7.indexOf('class="cta-ad-spacer"'));
+  assert.ok(daily7.indexOf('source="daily7_page2"') < daily7.indexOf('class="cta-ad-spacer"'));
 });
 
 test('uses a benefit heading and keeps click/dismiss analytics', () => {
@@ -73,14 +108,26 @@ test('uses a benefit heading and keeps click/dismiss analytics', () => {
   assert.match(content, /google_favorite_dismiss/);
   assert.match(content, /今後表示しない/);
   assert.match(content, /publisher\.js|placeButton/);
+  assert.match(content, /お気に入りに追加/);
+  assert.match(content, /officialReady/);
 });
 
-test('keeps auto ads out of the box', () => {
+test('renders the box immediately and keeps auto ads out of it', () => {
   const box = read('lib/components/GoogleFavorite.svelte');
   // 文中リンク（ad intents）は class で、自動広告は中身を shadow DOM に入れて防ぐ
   assert.match(box, /class="google-favorite google-anno-skip"/);
   assert.match(box, /attachShadow\(/);
-  assert.match(box, /<aside[^]*?><\/aside>/);
-  // 枠だけが先に HTML に出て、空のうちに広告を差し込まれないようにする
-  assert.match(box, /let show = false;/);
+  // サーバー HTML から枠と中身を出し、JS や publisher.js を待たない
+  assert.match(box, /<GoogleFavoriteContent/);
+  assert.doesNotMatch(box, /let show = false;/);
+  assert.doesNotMatch(box, /IntersectionObserver/);
+  assert.doesNotMatch(box, /\{#if show\}/);
+});
+
+test('hides the box before paint only when the reader dismissed it', () => {
+  const html = read('app.html');
+  assert.match(html, /noutore:google-favorite/);
+  assert.match(html, /=== 'dismissed'/);
+  assert.match(html, /google-favorite-hidden/);
+  assert.match(html, /catch \(e\) \{\}/);
 });

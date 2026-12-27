@@ -60,6 +60,16 @@
 
   %sveltekit.head%
 
+  <!-- お気に入り案内を「今後表示しない」にした端末では、描画前に枠を隠す。
+       localStorage が使えないアプリ内ブラウザでは何もせず、案内はそのまま出す。 -->
+  <script>
+    try {
+      if (window.localStorage.getItem('noutore:google-favorite') === 'dismissed') {
+        document.documentElement.classList.add('google-favorite-hidden');
+      }
+    } catch (e) {}
+  </script>
+
 </head>
 
 <body data-sveltekit-preload-data="hover">

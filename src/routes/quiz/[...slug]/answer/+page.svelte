@@ -261,7 +261,8 @@
     padding-block: 8px;
   }
 
-  .favorite-slot:not(:has(.google-favorite)) {
+  .favorite-slot:not(:has(:global(.google-favorite))),
+  :global(html.google-favorite-hidden) .favorite-slot {
     display: none;
     padding: 0;
   }

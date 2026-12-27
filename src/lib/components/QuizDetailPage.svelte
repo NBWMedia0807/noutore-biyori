@@ -422,6 +422,11 @@
     padding-block: 4px;
   }
 
+  :global(html.google-favorite-hidden) .favorite-slot {
+    display: none;
+    padding: 0;
+  }
+
   /* 行やボタンの近くの広告枠。上下に余白を確保し、未表示時の負マージン（トルツメ）も
      適用しない（表示後に広告がボタンへ寄るのを防ぐ）。未配信なら枠ごと畳む */
   .ad-buffer {

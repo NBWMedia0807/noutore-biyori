@@ -2,6 +2,7 @@
 
 <script>
   // お気に入りの案内の中身。GoogleFavorite.svelte が shadow DOM の中に描く。
+  // 公式ボタンが描けるまでは、代わりのリンクを最初から出しておく。
   import { onDestroy, onMount } from 'svelte';
   import { sendEvent } from '$lib/ga';
   import { GOOGLE_FAVORITE_URL, rememberGoogleFavorite } from '$lib/google-favorite.js';
@@ -9,17 +10,17 @@
   /** 計測用の置き場所の名前 */
   export let source;
   export let storage;
-  /** 公式ボタンを渡された場所に置く。描けなければ onFail を呼ぶ。戻り値は後片付け */
-  export let placeButton;
-  export let onDismiss;
+  /** 公式ボタンを渡された場所に置く。描けたら onReady を呼ぶ。戻り値は後片付け */
+  export let placeButton = () => undefined;
+  export let onDismiss = () => undefined;
 
   let slot;
   let cleanup;
   let dismissed = false;
-  let useLink = false;
+  let officialReady = false;
 
   onMount(() => {
-    cleanup = placeButton(slot, () => (useLink = true));
+    cleanup = placeButton?.(slot, () => (officialReady = true));
   });
   onDestroy(() => cleanup?.());
 
@@ -46,14 +47,18 @@
 {:else}
   <p class="title"><span>脳トレ日和を</span><span>Googleのお気に入りに</span></p>
   <p class="sub">新しい問題を見つけやすくなります</p>
-  {#if useLink}
+  {#if !officialReady}
     <a class="link" href={GOOGLE_FAVORITE_URL} target="_blank" rel="noopener" on:click={remember}>
       お気に入りに追加
     </a>
-  {:else}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="button" bind:this={slot} on:click={handleSlotClick}></div>
   {/if}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div
+    class="button"
+    class:waiting={!officialReady}
+    bind:this={slot}
+    on:click={handleSlotClick}
+  ></div>
   <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
 {/if}
 
@@ -105,6 +110,17 @@
     min-height: 40px;
     margin-top: 8px;
     zoom: 1.5;
+  }
+
+  /* 公式ボタン待ちのあいだは場所だけ確保し、代わりのリンクを見せる */
+  .button.waiting {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    zoom: 1;
+    clip: rect(0, 0, 0, 0);
   }
 
   .link {
