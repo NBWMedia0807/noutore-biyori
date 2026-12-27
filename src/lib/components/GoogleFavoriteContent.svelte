@@ -5,7 +5,11 @@
   // 公式ボタンが描けるまでは、代わりのリンクを最初から出しておく。
   import { onDestroy, onMount } from 'svelte';
   import { sendEvent } from '$lib/ga';
-  import { GOOGLE_FAVORITE_URL, rememberGoogleFavorite } from '$lib/google-favorite.js';
+  import {
+    GOOGLE_FAVORITE_URL,
+    rememberGoogleFavorite,
+    resolveGoogleFavoriteHint,
+  } from '$lib/google-favorite.js';
 
   /** 計測用の置き場所の名前 */
   export let source;
@@ -18,8 +22,16 @@
   let cleanup;
   let dismissed = false;
   let officialReady = false;
+  // サーバー HTML と通常ブラウザは従来どおり。案内の出し分けだけ描画後に行う。
+  let inAppHint = '';
 
   onMount(() => {
+    if (typeof navigator !== 'undefined' && typeof location !== 'undefined') {
+      inAppHint = resolveGoogleFavoriteHint({
+        userAgent: navigator.userAgent,
+        search: location.search,
+      });
+    }
     cleanup = placeButton?.(slot, () => (officialReady = true));
   });
   onDestroy(() => cleanup?.());
@@ -59,6 +71,9 @@
     bind:this={slot}
     on:click={handleSlotClick}
   ></div>
+  {#if inAppHint}
+    <p class="hint">{inAppHint}</p>
+  {/if}
   <button type="button" class="dismiss" on:click={handleDismiss}>今後表示しない</button>
 {/if}
 
@@ -132,6 +147,15 @@
     color: #884000;
     font-weight: 700;
     text-underline-offset: 0.2em;
+  }
+
+  .hint {
+    display: block;
+    margin: 8px 12px 0;
+    color: #6b7280;
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.5;
   }
 
   .dismiss {
