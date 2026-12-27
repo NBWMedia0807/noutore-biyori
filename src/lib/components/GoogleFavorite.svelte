@@ -6,18 +6,22 @@
 
 <script>
   // 正解ページは正解画像の下・解説の上、問題ページは「正解ページへ進む」の下、
-  // 厳選7問は第7問のあとに置く（NOBU 12/26）。
+  // 厳選7問は1ページ目の「4〜7問目にチャレンジ」の下と、2ページ目の第7問のあとに置く。
   //
   // 中身は shadow DOM に入れる。ふつうに置くと、AdSense の自動広告が見出しと
   // 案内文の間に差し込まれ、広告が案内に見えるため（12/25 の本番で2ページとも起きた）。
   // google-anno-skip は文中リンク（ad intents）だけの指定で、自動広告は止められない。
-  import { mount, onDestroy, onMount, tick, unmount } from 'svelte';
+  //
+  // 枠と見出し・代わりのリンクはサーバーの HTML から出す。
+  // SmartNews などのアプリ内ブラウザでは JS や publisher.js が遅れたり失敗したりするので、
+  // 読み込み完了を待たずに案内が見えるようにする。
+  import { mount, onDestroy, onMount, unmount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import GoogleFavoriteContent from '$lib/components/GoogleFavoriteContent.svelte';
   import {
-    GOOGLE_FAVORITE_HIDDEN_CLASS,
     GOOGLE_FAVORITE_SCRIPT,
-    isGoogleFavoriteHidden
+    isGoogleFavoriteHidden,
+    syncGoogleFavoriteHiddenClass
   } from '$lib/google-favorite.js';
 
   /** 計測用の置き場所の名前 */
@@ -27,9 +31,8 @@
 
   let box;
   let content;
-  let observer;
   let keepHeight = 0;
-  let show = false;
+  let inShadow = false;
 
   const storage = () => {
     try {
@@ -39,16 +42,19 @@
     }
   };
 
-  // 押した・断ったあとは、次に開いたページから出さない
-  afterNavigate(() => {
-    document.documentElement.classList.toggle(
-      GOOGLE_FAVORITE_HIDDEN_CLASS,
-      isGoogleFavoriteHidden(storage())
-    );
-  });
+  const syncHidden = () => {
+    if (typeof document === 'undefined') return;
+    syncGoogleFavoriteHiddenClass(document.documentElement, storage());
+  };
+
+  afterNavigate(syncHidden);
 
   const loadScript = (onFail) => {
-    document.querySelector(`script[src="${GOOGLE_FAVORITE_SCRIPT}"]`)?.remove();
+    const existing = document.querySelector(`script[src="${GOOGLE_FAVORITE_SCRIPT}"]`);
+    if (existing) {
+      existing.addEventListener('error', onFail, { once: true });
+      return;
+    }
     const script = document.createElement('script');
     script.async = true;
     script.src = GOOGLE_FAVORITE_SCRIPT;
@@ -56,7 +62,8 @@
     document.head.appendChild(script);
   };
 
-  const placeButton = (target, onFail) => {
+  const placeButton = (target, onReady) => {
+    if (!box || !target) return undefined;
     if (!host) {
       host = document.createElement('div');
       host.setAttribute('google-favorites-btn', '');
@@ -65,82 +72,78 @@
     }
     if (host.shadowRoot) {
       target.appendChild(host);
+      onReady?.();
       return undefined;
     }
     // publisher.js は shadow DOM の中を探さないので、描かれるまでは外に置いて slot で見せ、
-    // 描かれたら中へ移す
+    // 描かれたら中へ移す。そのあいだも代わりのリンクは出したままにする。
     target.appendChild(document.createElement('slot'));
     box.appendChild(host);
-    loadScript(onFail);
+    loadScript(() => {});
     const started = Date.now();
     const timer = setInterval(() => {
       if (host.shadowRoot) {
         clearInterval(timer);
         target.replaceChildren(host);
+        onReady?.();
       } else if (Date.now() - started > 6000) {
-        // アプリ内ブラウザなどで描かれない時は、ふつうのリンクに替える
+        // アプリ内ブラウザなどで描かれない時は、代わりのリンクを残す
         clearInterval(timer);
         host.remove();
-        onFail();
       }
     }, 100);
     return () => clearInterval(timer);
   };
 
-  const showContent = () => {
+  const contentProps = () => ({
+    source,
+    storage: storage(),
+    placeButton,
+    // 高さを残す。下の広告やボタンが指の位置へ動いてきて押し間違えるのを防ぐ
+    onDismiss: () => (keepHeight = box?.offsetHeight ?? 0)
+  });
+
+  const showInShadow = () => {
     if (!box || content) return;
+    if (!box.shadowRoot) box.attachShadow({ mode: 'open' });
     content = mount(GoogleFavoriteContent, {
       target: box.shadowRoot,
-      props: {
-        source,
-        storage: storage(),
-        placeButton,
-        // 高さを残す。下の広告やボタンが指の位置へ動いてきて押し間違えるのを防ぐ
-        onDismiss: () => (keepHeight = box?.offsetHeight ?? 0)
-      }
+      props: contentProps()
     });
   };
 
   onMount(async () => {
-    if (isGoogleFavoriteHidden(storage())) return;
-    // 枠はサーバーの HTML には入れず、作ってすぐ shadow DOM にする。空の枠のまま置いておくと、
-    // その間に自動広告が中へ差し込まれるおそれがあるため
-    show = true;
-    await tick();
-    if (!box) return;
-    box.attachShadow({ mode: 'open' });
-    if (host?.shadowRoot || !('IntersectionObserver' in window)) {
-      showContent();
-      return;
-    }
-    // 最初の表示と広告を邪魔しないよう、近づくまで読み込まない
-    observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        observer.disconnect();
-        showContent();
-      },
-      { rootMargin: '600px 0px' }
-    );
-    observer.observe(box);
+    syncHidden();
+    if (!box || isGoogleFavoriteHidden(storage())) return;
+    // 先に shadow DOM を用意してから、サーバー側の中身を外して中へ移す。
+    // 空の枠のまま置くと、その間に自動広告が差し込まれるおそれがあるため。
+    if (!box.shadowRoot) box.attachShadow({ mode: 'open' });
+    showInShadow();
+    inShadow = true;
   });
 
   onDestroy(() => {
-    observer?.disconnect();
     if (content) unmount(content);
   });
 </script>
 
-{#if show}
-  <!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
-  <aside
-    class="google-favorite google-anno-skip"
-    class:spaced
-    aria-label="Googleのお気に入りに追加"
-    bind:this={box}
-    style={keepHeight ? `min-height:${keepHeight}px` : null}
-  ></aside>
-{/if}
+<!-- google-anno-skip: 自動広告の文中リンク（ad intents）をこの枠の中に入れさせない AdSense 公式の指定 -->
+<aside
+  class="google-favorite google-anno-skip"
+  class:spaced
+  aria-label="Googleのお気に入りに追加"
+  bind:this={box}
+  style={keepHeight ? `min-height:${keepHeight}px` : null}
+>
+  {#if !inShadow}
+    <GoogleFavoriteContent
+      {source}
+      storage={undefined}
+      placeButton={() => undefined}
+      onDismiss={() => undefined}
+    />
+  {/if}
+</aside>
 
 <style>
   :global(html.google-favorite-hidden) .google-favorite {

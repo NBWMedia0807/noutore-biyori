@@ -114,6 +114,8 @@
     <nav class="d7-next">
       <a class="action-button primary" href={`${data.basePath}/2`}>4〜7問目にチャレンジ <span aria-hidden="true">→</span></a>
     </nav>
+    <!-- 1ページ目のCTA直下。通常の問題ページと同じく、下の広告とは余白で離す -->
+    <GoogleFavorite source="daily7_page1" spaced />
   {/if}
 
   {#if data.page === 2}
