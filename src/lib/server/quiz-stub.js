@@ -61,6 +61,48 @@ const STUB_QUIZZES = [
     _updatedAt: '2024-01-06T00:00:00Z'
   },
   {
+    _id: 'stub-quiz-focus',
+    slug: 'sample-quiz-focus',
+    title: 'サンプルクイズ 着眼点',
+    category: { title: 'マッチ棒クイズ', slug: 'matchstick' },
+    mainImage: null,
+    problemImage: previewImage,
+    problemDescription: 'マッチ棒を一本だけ動かして正しい式にしてください。',
+    hints: [
+      { _type: 'block', children: [{ _type: 'span', text: 'ヒント1: 左端の数字の形をよく見てください。' }] }
+    ],
+    solvingFocusPoint: '左端の「6」の縦棒をどこへ動かすかに注目します。',
+    commonMistake: '記号だけを動かして、数字の形が変わらないと思い込むことです。',
+    answerImage: previewImage,
+    answerExplanation: [
+      { _type: 'block', children: [{ _type: 'span', text: '左端の数字を変えると正しい式になります。' }] }
+    ],
+    publishedAt: '2024-01-07T00:00:00Z',
+    _createdAt: '2024-01-07T00:00:00Z',
+    _updatedAt: '2024-01-08T00:00:00Z'
+  },
+  {
+    _id: 'stub-quiz-focus-partial',
+    slug: 'sample-quiz-focus-partial',
+    title: 'サンプルクイズ 着眼点のみ',
+    category: { title: 'マッチ棒クイズ', slug: 'matchstick' },
+    mainImage: null,
+    problemImage: previewImage,
+    problemDescription: 'マッチ棒を一本だけ動かして正しい式にしてください。',
+    hints: [
+      { _type: 'block', children: [{ _type: 'span', text: 'ヒント1: 記号の変化に注目してください。' }] }
+    ],
+    solvingFocusPoint: '記号の縦棒に注目します。',
+    commonMistake: '   ',
+    answerImage: previewImage,
+    answerExplanation: [
+      { _type: 'block', children: [{ _type: 'span', text: '記号を変えると正しい式になります。' }] }
+    ],
+    publishedAt: '2024-01-08T00:00:00Z',
+    _createdAt: '2024-01-08T00:00:00Z',
+    _updatedAt: '2024-01-09T00:00:00Z'
+  },
+  {
     _id: 'stub-quiz-next',
     slug: 'sample-quiz-next',
     title: 'サンプルクイズ 次の問題',

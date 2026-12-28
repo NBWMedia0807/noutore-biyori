@@ -50,6 +50,8 @@ const Q = /* groq */ `*[
   ){ asset->{ url, metadata } },
   hint,
   hints,
+  solvingFocusPoint,
+  commonMistake,
   body,
   problemText,
   problemDescription,

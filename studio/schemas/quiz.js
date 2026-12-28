@@ -187,6 +187,22 @@ export default defineType({
         })
       ]
     }),
+    defineField({
+      name: 'solvingFocusPoint',
+      title: '着眼点',
+      description:
+        '問題ページの「解き方のヒント」カードに出す着眼点です。よくある間違いと両方入力したときだけ表示されます。空欄なら非表示です。',
+      type: 'string',
+      group: 'content'
+    }),
+    defineField({
+      name: 'commonMistake',
+      title: 'よくある間違い',
+      description:
+        '問題ページの「解き方のヒント」カードに出すよくある間違いです。着眼点と両方入力したときだけ表示されます。空欄なら非表示です。',
+      type: 'string',
+      group: 'content'
+    }),
     // ── 解答 ─────────────────────────────
     defineField({
       name: 'answerImage',
