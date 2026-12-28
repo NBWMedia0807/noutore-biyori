@@ -4,18 +4,46 @@
   <section class="section author-section">
     <div class="author-header">
       <div class="author-avatar">
-        <img src="/logo.svg" alt="脳トレ日和編集部" width="80" height="80" />
+        <img src="/logo.svg" alt="脳トレ日和 編集部" width="80" height="80" />
       </div>
       <div class="author-meta">
-        <p class="author-name">脳トレ日和編集部</p>
-        <p class="author-role">脳トレ日和 監修・制作チーム</p>
+        <p class="author-name">脳トレ日和 編集部</p>
       </div>
     </div>
+  </section>
 
-    <div class="author-bio">
-      <p>Webメディアの広告運用・コンサルティング会社にて、メディアマネタイズの実務を経験後、大手通信会社にて脳トレ・クイズコンテンツの企画・制作に従事。その後、これまでの経験を活かし「脳トレ日和」を設立。</p>
-      <p>毎日楽しく脳を鍛えられるコンテンツをお届けするため、計算・漢字・なぞなぞ・マッチ棒など幅広いジャンルのクイズを監修・制作しています。</p>
-    </div>
+  <section class="section">
+    <h2>運営について</h2>
+    <p>脳トレ日和は、合同会社NBWMediaが運営する無料のクイズメディアです。計算、マッチ棒、漢字、数字パズル、図形などの問題を、毎日お届けしています。</p>
+  </section>
+
+  <section class="section">
+    <h2>クイズができるまで</h2>
+    <p>問題の作成や、問題文・解説の文章づくりにAIを活用しています。</p>
+    <p>出題のルールは、編集部がジャンルごとに決めています。新しいジャンルや画像の形式は、見本を確認してから配信に加えています。</p>
+  </section>
+
+  <section class="section">
+    <h2>検算と公開前の確認</h2>
+    <ul>
+      <li>計算クイズは、作成時にプログラムで式を計算し直しています。答えが一致した問題だけを採用しています。</li>
+      <li>毎日作成する1問ずつのクイズ記事は、公開前に自動でチェックしています。文章や画像の欠け、同じタイトルの重複、表現ルールに合わない箇所などが見つかった記事は、公開を保留します。</li>
+      <li>公開後も、表示や内容に問題がないか見直しています。</li>
+    </ul>
+  </section>
+
+  <section class="section">
+    <h2>誤りが見つかった場合</h2>
+    <p>読者のみなさまからのご指摘も含め、問題・答え・解説に誤りが見つかった場合は、内容を確認したうえで修正します。問題として成り立たない場合は、記事を取り下げます。</p>
+  </section>
+
+  <section class="section">
+    <h2>お問い合わせ</h2>
+    <p>ご質問・ご意見・誤りのご指摘は、下記までお寄せください。記事のタイトルやURLを添えていただくと、確認がスムーズです。</p>
+    <p>運営：合同会社NBWMedia（脳トレ日和 編集部）</p>
+    <p>
+      お問い合わせフォーム：<a href="https://noutorebiyori.com/contact">https://noutorebiyori.com/contact</a>
+    </p>
   </section>
 
   <div class="back-to-home">
@@ -58,12 +86,42 @@
     border-left: 3px solid #ffc107;
   }
 
+  .section p {
+    color: #4b5563;
+    line-height: 1.8;
+    margin: 0 0 0.75rem;
+  }
+
+  .section p:last-child {
+    margin-bottom: 0;
+  }
+
+  .section ul {
+    margin: 0;
+    padding-left: 1.25rem;
+    color: #4b5563;
+    line-height: 1.8;
+  }
+
+  .section li + li {
+    margin-top: 0.5rem;
+  }
+
+  .section a {
+    color: #d97706;
+    text-decoration: none;
+    word-break: break-all;
+  }
+
+  .section a:hover {
+    text-decoration: underline;
+  }
+
   /* 著者カード */
   .author-header {
     display: flex;
     align-items: center;
     gap: 1.25rem;
-    margin-bottom: 1.5rem;
   }
 
   .author-avatar {
@@ -95,24 +153,6 @@
     font-size: 1.2rem;
     font-weight: 700;
     color: #1f2937;
-    margin: 0;
-  }
-
-  .author-role {
-    font-size: 0.85rem;
-    color: #6b7280;
-    margin: 0;
-  }
-
-  .author-bio {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .author-bio p {
-    color: #4b5563;
-    line-height: 1.8;
     margin: 0;
   }
 
