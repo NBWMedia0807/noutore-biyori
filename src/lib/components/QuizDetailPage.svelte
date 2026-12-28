@@ -6,6 +6,7 @@
   import AdSense from '$lib/components/AdSense.svelte';
   import GoogleFavorite from '$lib/components/GoogleFavorite.svelte';
   import { quizHref, quizAnswerHref } from '$lib/utils/quizLinks.js';
+  import { getSolvingFocusContent } from '$lib/utils/solvingFocus.js';
 
   export let data;
 
@@ -182,6 +183,7 @@
   }
 
   $: hintsId = doc?.slug ? `hints-${doc.slug}` : 'hints';
+  $: solvingFocus = getSolvingFocusContent(doc);
 
   // 改行コードを <br> タグに変換する関数
   const formatText = (text) => {
@@ -283,6 +285,20 @@
       </section>
     {:else}
       <h2 class="sr-only" id="solve-heading">答え合わせ</h2>
+    {/if}
+
+    {#if solvingFocus}
+      <section class="solving-focus-card" aria-labelledby="solving-focus-heading">
+        <h2 class="solving-focus-heading" id="solving-focus-heading">解き方のヒント：着眼点とよくある間違い</h2>
+        <div class="solving-focus-block">
+          <span class="solving-focus-badge">着眼点</span>
+          <p class="solving-focus-text">{solvingFocus.solvingFocusPoint}</p>
+        </div>
+        <div class="solving-focus-block solving-focus-block--mistake">
+          <span class="solving-focus-badge">よくある間違い</span>
+          <p class="solving-focus-text">{solvingFocus.commonMistake}</p>
+        </div>
+      </section>
     {/if}
 
     <nav class="to-answer">
@@ -466,6 +482,50 @@
   .hints {
     border-bottom: 1px solid #dce0e5;
     padding-bottom: 16px;
+  }
+
+  .solving-focus-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin-block: 8px;
+    padding: 16px;
+    border: 1.5px solid #f59e0b;
+    border-radius: 12px;
+    background: #fffbf0;
+    overflow-wrap: anywhere;
+  }
+
+  .solving-focus-heading {
+    margin: 0 0 12px;
+    color: #b45309;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+
+  .solving-focus-block--mistake {
+    margin-top: 14px;
+  }
+
+  .solving-focus-badge {
+    display: inline-block;
+    margin-bottom: 6px;
+    padding: 2px 10px;
+    border-radius: 4px;
+    background: #f59e0b;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .solving-focus-text {
+    margin: 0;
+    color: #374151;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    white-space: pre-line;
   }
 
   .to-answer,

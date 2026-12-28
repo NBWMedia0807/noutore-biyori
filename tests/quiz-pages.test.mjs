@@ -218,7 +218,7 @@ test(
 
     assert.doesNotMatch(slice, /<source\b/);
 
-    const { response: single } = await fetchWithLog('/quiz/sample-quiz-b/answer');
+    const { response: single } = await fetchWithLog('/quiz/crossword-sample/answer');
     assert.equal(single.status, 200);
     assert.doesNotMatch(await single.text(), /さらにもう一問！/);
   }
@@ -284,7 +284,9 @@ test('canonical ページでも問題テキストを別の行に出さない', a
 test('問題ページは 画像→画像下広告→問題文→広告→ヒント（最初から表示）→正解ボタン→広告 の順に並ぶ', async () => {
   const { response } = await fetchWithLog('/category/sample-category/sample-quiz-a');
   assert.equal(response.status, 200);
-  const html = (await response.text()).replace(/<script[\s\S]*?<\/script>/g, '');
+  const html = (await response.text())
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<style[\s\S]*?<\/style>/g, '');
   const image = html.search(/<img[^>]+alt="サンプルクイズAの問題イメージ"/);
   const imageAd = html.indexOf('data-ad-slot="4170928887"');
   const problem = html.indexOf('>問題</h2>');
@@ -302,6 +304,47 @@ test('問題ページは 画像→画像下広告→問題文→広告→ヒン�
   // ヒントはボタンで隠さない
   assert.doesNotMatch(html, /ヒントを見る|ヒントを隠す|hint-button/);
   assert.equal([...html.matchAll(/正解ページへ進む/g)].length, 1);
+  assert.doesNotMatch(html, /解き方のヒント：着眼点とよくある間違い|solving-focus-card/);
+});
+
+test('着眼点とよくある間違いが両方ある問題ページだけ、ヒントの下・正解ボタンの上にカードを出す', async () => {
+  const { response } = await fetchWithLog('/category/matchstick/sample-quiz-focus');
+  assert.equal(response.status, 200);
+  const html = (await response.text())
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<style[\s\S]*?<\/style>/g, '');
+  const hint = html.search(/<h2[^>]*>ヒント<\/h2>/);
+  const card = html.indexOf('解き方のヒント：着眼点とよくある間違い');
+  const focus = html.indexOf('左端の「6」の縦棒をどこへ動かすかに注目します。');
+  const mistake = html.indexOf('記号だけを動かして、数字の形が変わらないと思い込むことです。');
+  const cta = html.indexOf('正解ページへ進む');
+  assert.ok(hint >= 0 && card > hint, 'カードがヒントの下にない');
+  assert.ok(focus > card && mistake > focus, '着眼点とよくある間違いの本文がない');
+  assert.ok(cta > mistake, 'カードが正解ボタンの上にない');
+  assert.equal([...html.matchAll(/class="solving-focus-card/g)].length, 1);
+  assert.equal([...html.matchAll(/解き方のヒント：着眼点とよくある間違い/g)].length, 1);
+  assert.match(html, />着眼点</);
+  assert.match(html, />よくある間違い</);
+
+  const { response: answer } = await fetchWithLog('/quiz/sample-quiz-focus/answer');
+  assert.equal(answer.status, 200);
+  const answerHtml = (await answer.text())
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<style[\s\S]*?<\/style>/g, '');
+  assert.doesNotMatch(answerHtml, /解き方のヒント：着眼点とよくある間違い|solving-focus-card/);
+  assert.doesNotMatch(answerHtml, /左端の「6」の縦棒をどこへ動かすかに注目します。/);
+});
+
+test('着眼点かよくある間違いの片方だけ、または空白のみの記事ではカードを出さない', async () => {
+  const { response } = await fetchWithLog('/category/matchstick/sample-quiz-focus-partial');
+  assert.equal(response.status, 200);
+  const html = (await response.text())
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<style[\s\S]*?<\/style>/g, '');
+  assert.doesNotMatch(html, /解き方のヒント：着眼点とよくある間違い|solving-focus-card/);
+  assert.doesNotMatch(html, /記号の縦棒に注目します。/);
+  assert.match(html, /ヒント1: 記号の変化に注目してください。/);
+  assert.match(html, /正解ページへ進む/);
 });
 
 test('問題文の頭にジャンル共通の定型導入文を出さない（NOBU 12/25）', async () => {
