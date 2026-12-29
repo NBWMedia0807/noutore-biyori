@@ -372,3 +372,19 @@ test('魔方陣のような複数行の盤面も問題文に出さない', async
   assert.doesNotMatch(visible, /18　1　□/);
   assert.match(visible, /式の答えを求めてください。/);
 });
+
+test('表示する本文に疑問文全体がある場合だけ追加の問いを省く', async () => {
+  for (const [id, expected] of [
+    ['duplicate', '何分後でしょう？'],
+    ['preferred', '速さに注目。何分後でしょう？ の答えは？'],
+    ['empty', '3 ＋ 4 の答えは？'],
+    ['substring', '13 ＋ 40 の例です。3 ＋ 4 の答えは？'],
+    ['formula', '3 ＋ 43 ＋ 4 の答えは？']
+  ]) {
+    const { response } = await fetchWithLog(`/quiz/arithmetic-quiz/question-${id}`);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const body = html.match(/<section class="body[^"]*">[\s\S]*?<\/h2>([\s\S]*?)<\/section>/);
+    assert.equal(body?.[1].replace(/<[^>]+>/g, '').trim(), expected, id);
+  }
+});

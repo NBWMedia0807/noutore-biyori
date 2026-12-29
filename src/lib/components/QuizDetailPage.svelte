@@ -129,7 +129,15 @@
   $: bodyHtml = (() => {
     const fromBody = toHtml(doc?.body);
     const text = fromBody.trim().length ? fromBody : toHtml(doc?.problemDescription);
-    return problemSentence ? `${text}<p>${escapeHtml(problemSentence)}</p>` : text;
+    if (!problemSentence) return text;
+
+    // 式の部分一致では問いを省かない。疑問文全体が独立した段落にある場合だけ重複を除く。
+    const question = doc.problemText.trim();
+    if (/[？?]$/.test(question)) {
+      const escaped = escapeHtml(question);
+      if (text.trim() === escaped || text.includes(`<p>${escaped}</p>`)) return text;
+    }
+    return `${text}<p>${escapeHtml(problemSentence)}</p>`;
   })();
 
   // 50〜60%地点でbodyHtmlをパラグラフ分割してインラインCTA用に上下2分割

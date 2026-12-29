@@ -14,6 +14,22 @@ const fallbackTitleFromSlug = (value) => {
 const previewImage = { asset: { url: '/logo.svg' } };
 
 const STUB_QUIZZES = [
+  ...[
+    ['duplicate', '何分後でしょう？', null, [
+      { _type: 'block', children: [{ _type: 'span', text: '何分後でしょう？' }] }
+    ]],
+    ['preferred', '何分後でしょう？', '速さに注目。', '何分後でしょう？'],
+    ['empty', '3 ＋ 4'],
+    ['substring', '3 ＋ 4', '13 ＋ 40 の例です。'],
+    ['formula', '3 ＋ 4', '<p>3 ＋ 4</p>']
+  ].map(([id, problemText, body, problemDescription]) => ({
+    _id: `stub-question-${id}`,
+    slug: `arithmetic-quiz/question-${id}`,
+    title: '問題文の表示テスト',
+    category: { title: '計算クイズ', slug: 'math-quiz' },
+    problemText, body, problemDescription,
+    publishedAt: '2024-01-01T00:00:00Z'
+  })),
   {
     _id: 'stub-quiz-a',
     slug: 'sample-quiz-a',
