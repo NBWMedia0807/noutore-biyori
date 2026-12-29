@@ -189,16 +189,19 @@ test('Merkystyle フィードの組み立てで [rss/images] のエラーログ�
       metadata: { dimensions: { width: 1280, height: 720 } },
     },
   });
-  t.mock.method(SanityClient.prototype, 'fetch', async () => [
-    {
-      slug: 'image-log-test',
-      title: 'ログ検証',
-      publishedAt: new Date().toISOString(),
-      problemImage: image('problem'),
-      answerImage: image('answer'),
-      problemDescription: '問題文。',
-    },
-  ]);
+  t.mock.method(SanityClient.prototype, 'fetch', async () => ({
+    items: [
+      {
+        slug: 'image-log-test',
+        title: 'ログ検証',
+        publishedAt: new Date().toISOString(),
+        problemImage: image('problem'),
+        answerImage: image('answer'),
+        problemDescription: '問題文。',
+      },
+    ],
+    relatedByCategory: [],
+  }));
 
   const response = await merkystyleGET({ setHeaders() {} });
   assert.equal(response.status, 200);

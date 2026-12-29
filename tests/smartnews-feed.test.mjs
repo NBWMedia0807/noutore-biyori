@@ -398,6 +398,14 @@ test('公開ずみの厳選7問があると、広告枠の1つ目が厳選7問�
       const first = new URL(ads[0][1].replaceAll('&amp;', '&'));
       assert.equal(first.pathname, '/quiz/daily7-quiz/2026-12-26');
       assert.equal(first.searchParams.get('utm_content'), 'sponsoredlink-daily7');
+      const { body, ad, related } = slotPaths(item);
+      assert.equal(body.length, 3);
+      assert.equal(body[2], first.pathname);
+      assert.equal(new Set([...body, ad[1], ...related]).size, 7);
+      assert.ok(!body.includes(new URL(linkOf(item)).pathname));
+      const contents = [...item.matchAll(/<a href="([^"]+)"/g)].map(([, href]) =>
+        new URL(href.replaceAll('&amp;', '&')).searchParams.get('utm_content'));
+      assert.deepEqual(contents, ['bodylink', 'bodylink', 'bodylink-daily7']);
       const thumb = new URL(ads[0][2].replaceAll('&amp;', '&'));
       assert.equal(thumb.searchParams.get('rect'), '160,0,960,720');
       assert.equal(thumb.searchParams.get('w'), '640');

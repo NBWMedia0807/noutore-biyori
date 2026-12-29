@@ -32,6 +32,7 @@ export const SMARTNEWS_RECIRCULATION_CONTENT = {
   // 広告枠の1つ目に出す「今日の厳選7問」（2026-12-25 NOBU 相談）。ほかの広告枠と分けて数える
   sponsoredLinkDaily7: 'sponsoredlink-daily7',
   bodyLink: 'bodylink',
+  bodyLinkDaily7: 'bodylink-daily7',
   relatedLink: 'relatedlink',
 };
 

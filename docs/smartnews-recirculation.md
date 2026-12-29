@@ -28,13 +28,13 @@ SmartView（アプリ内で記事が完結する表示形式）では、`content
 > 「最終パラグラフ以降の関連記事扱い・最大3本・テキストリンク」の形を守る必要がある。
 > 画像を付けたり本数を増やしたりしてはいけない。
 >
-> 広告枠の2件・関連記事枠の3件は**こちらの実装で決めている数字**であり、
-> SmartNews 仕様上の上限は未確認。増やせるなら導線をそのまま増やせるので、
-> media 窓口に「sponsoredLink / relatedLink はそれぞれ最大何件まで出せるか」を確認したい。
+> [自社広告枠の上限は2件](https://publishers.smartnews.com/hc/ja/articles/360021466473)。
+> [外部リンクガイドライン](https://publishers.smartnews.com/hc/ja/articles/360050403433)では、
+> 最終段落後に同一媒体の編集記事を紹介できる。記事広告への誘導や宣伝文言は避ける。
 
 ## 記事の割り当て
 
-`allocateRecirculationSlots()` が3つのプールから枠を埋める。
+`allocateRecirculationSlots()` が3つのプールから枠を埋める。下表は厳選7問がない場合。
 
 | 表示中の記事 | 広告枠 2       | 本文末 3       | 関連記事枠 3 |
 | ------------ | -------------- | -------------- | ------------ |
@@ -57,7 +57,11 @@ SmartView（アプリ内で記事が完結する表示形式）では、`content
 2. 広告枠・本文末・関連記事枠の間で同じ記事が出る
 3. フォールバックで引いた記事が他の枠と被る
 
-がまとめて防げる。**8枠は常にユニーク8記事**になる。
+がまとめて防げる。通常は8枠で8記事になる。
+
+公開済みの最新「今日の厳選7問」が広告に使える場合は、広告の先頭に確保してから
+通常枠を割り当てる。本文末の3本目を同じ記事に差し替え、8枠で7記事となる。
+通常候補が2本未満でも厳選7問を最後に置く。本文の1・2本目と関連記事枠の順番は維持する。まとめ記事自身の本文では差し替えない。
 
 > 以前は本文末リンクと `snf:relatedLink` が同じ `relatedLinks` 配列を回しており、
 > 8枠あっても指している記事は5本（うち3本が二重掲載）だった。
@@ -86,7 +90,7 @@ SmartView（アプリ内で記事が完結する表示形式）では、`content
 utm_source=smartnews
 utm_medium=recirculation
 utm_campaign=feed
-utm_content=sponsoredlink | bodylink | relatedlink
+utm_content=sponsoredlink | sponsoredlink-daily7 | bodylink | bodylink-daily7 | relatedlink
 ```
 
 `utm_medium` を `referral` ではなく **`recirculation`** にしているのが要点。
