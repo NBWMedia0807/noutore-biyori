@@ -287,3 +287,30 @@ export const purgeCloudflareUrls = async ({
 
   return { local, zone, errors, urls, tags: uniqueTags };
 };
+
+// 旧条件の XML を adapter のキャッシュや TRILL 障害時の再利用から切り離す。
+// フィード公開 URL は維持し、Worker 内のリクエストだけを変更する。
+// リダイレクト応答（www→apex・末尾スラッシュ正規化）へ内部パラメータが漏れないよう、
+// 正規ホストかつ存在する 5 本のフィードの完全一致パスだけを対象にする。
+export const FEED_CACHE_POLICY_PARAM = '__feed_policy';
+export const FEED_CACHE_POLICY_VALUE = 'site-only-v1';
+export const FEED_CACHE_PATHS = new Set([
+  '/feed/smartnews',
+  '/feed/gunosy',
+  '/feed/trill',
+  '/feed/pinterest.xml',
+  '/rss/merkystyle.xml'
+]);
+
+export function feedCacheRequest(request) {
+  const url = new URL(request.url);
+  if (
+    url.hostname === WWW_HOST ||
+    !FEED_CACHE_PATHS.has(url.pathname) ||
+    !['GET', 'HEAD'].includes(request.method)
+  ) {
+    return request;
+  }
+  url.searchParams.set(FEED_CACHE_POLICY_PARAM, FEED_CACHE_POLICY_VALUE);
+  return new Request(url, request);
+}

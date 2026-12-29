@@ -1,10 +1,22 @@
 // studio/schemas/quiz.js
 import {defineArrayMember, defineField, defineType} from 'sanity'
 
+import {youtubeId} from '../utils/youtube.js'
+
+const hideVideo = ({document}) => document?.quizType !== 'youtube'
+
 export default defineType({
   name: 'quiz',
   title: 'クイズ',
   type: 'document',
+  validation: Rule => Rule.custom(doc => {
+    if (doc?.quizType !== 'youtube' && !doc?._id?.endsWith('youtube-winter-quiz-7')) return true
+    if (doc.quizType !== 'youtube' || doc.siteOnly !== true) return '動画記事は種別をYouTube、自社サイト限定をオンにしてください'
+    if (!youtubeId(doc.youtubeUrl)) return '正しいYouTube動画URLまたは動画IDが必要です'
+    if (doc.videoQuestions?.length !== 7) return '7問を入力してください'
+    if (doc.videoTimingConfirmed !== true) return '公開版動画の開始時間・総時間へ更新し「公開版の開始時間・総時間を確認済み」をオンにしてください'
+    return true
+  }),
 
   // グループ設定（タブ切り替え）
   groups: [
@@ -33,6 +45,55 @@ export default defineType({
   ],
 
   fields: [
+    defineField({name: 'siteOnly', title: '自社サイト限定（外部フィードから除外）', type: 'boolean', group: 'publish'}),
+    defineField({
+      name: 'videoTimingConfirmed',
+      title: '公開版の開始時間・総時間を確認済み',
+      description: '下書き初期値はv6.1の仮時間です。公開版（v7）のtimelineで開始時間と総時間を差し替え、確認できたらオンにしてください（オフのままでは公開できません）。',
+      type: 'boolean',
+      group: 'publish',
+      initialValue: false,
+      hidden: hideVideo
+    }),
+    defineField({
+      name: 'videoInternalNote',
+      title: '動画記事用 非公開メモ（サイト非表示）',
+      description: '編集部内の確認用メモです。仮時間であることの注記などを残せます（サイト・外部配信には一切表示されません）。',
+      type: 'text',
+      rows: 3,
+      group: 'content',
+      hidden: hideVideo
+    }),
+    defineField({name: 'youtubeUrl', title: 'YouTube動画URLまたは動画ID', type: 'string', group: 'content', hidden: hideVideo}),
+    defineField({
+      name: 'videoDuration',
+      title: '動画の総時間（任意）',
+      description: '例: 約8分（7分58秒）。公開版の尺に合わせて更新してください。空欄なら表示しません。',
+      type: 'string',
+      group: 'content',
+      hidden: hideVideo
+    }),
+    defineField({
+      name: 'videoQuestions', title: '動画の7問', type: 'array', group: 'content', hidden: hideVideo,
+      of: [defineArrayMember({
+        name: 'videoQuestion', type: 'object', title: '問題',
+        fields: [
+          defineField({name: 'label', title: '見出し', type: 'string', validation: R => R.required()}),
+          defineField({
+            name: 'start',
+            title: '開始時間（分:秒）',
+            description: '例: 00:14。下書き初期値はv6.1の仮時間のため、公開版（v7）確定後にtimelineから差し替えてください。',
+            type: 'string',
+            validation: R => R.required().regex(/^\d+:[0-5]\d$/)
+          }),
+          defineField({name: 'question', title: '紹介', type: 'text', validation: R => R.required()}),
+          defineField({name: 'difficulty', title: '難易度', type: 'string'}),
+          defineField({name: 'answer', title: '正解', type: 'string'}),
+          defineField({name: 'explanation', title: '解説', type: 'text'})
+        ]
+      })]
+    }),
+    defineField({name: 'videoGuide', title: '動画への案内', type: 'array', of: [{type: 'string'}], group: 'content', hidden: hideVideo}),
     // ── 公開情報 ─────────────────────────
     defineField({
       name: 'publishedAt',
@@ -206,11 +267,12 @@ export default defineType({
     // ── 解答 ─────────────────────────────
     defineField({
       name: 'answerImage',
+      hidden: ({document}) => document?.quizType === 'youtube',
       title: '正解画像',
       type: 'image',
       options: { hotspot: true },
       group: 'content',
-      validation: (Rule) => Rule.required()
+      validation: (Rule) => Rule.custom((image, {document}) => document?.quizType === 'youtube' || !!image?.asset || '正解画像が必要です')
     }),
     // Pinterest 用の縦長問題画像（1000x1500・答えなし）。マッチ棒クイズのみ自動生成。
     defineField({
@@ -439,6 +501,7 @@ export default defineType({
       group: 'content',
       options: {
         list: [
+          { title: 'YouTube（7問）', value: 'youtube' },
           { title: 'マッチ棒', value: 'matchstick' },
           { title: '算数・数学', value: 'arithmetic' },
           { title: '漢字', value: 'kanji' },

@@ -9,6 +9,7 @@
 //   - `...`（文書の全フィールド）をやめ、フィード組み立てで使うフィールドだけ取る。
 
 import {
+  EXTERNAL_ALLOWED,
   EXCLUDE_NULL_TEXT_FILTER,
   QUIZ_NOT_RETRACTED_CONDITION,
 } from '$lib/queries/quizVisibility.js';
@@ -44,7 +45,7 @@ const MAIN_IMAGE = `"mainImage": select(
 
 export const RSS_MERKYSTYLE_QUERY = /* groq */ `{
   "items": *[
-    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
     ${PUBLISHED_FILTER}
   ] | order(${PUBLISHED_DATETIME_FIELD} desc, _updatedAt desc)[0...40]{
     _id,
@@ -75,7 +76,7 @@ export const RSS_MERKYSTYLE_QUERY = /* groq */ `{
   "relatedByCategory": *[_type == "category"]{
     _id,
     "items": *[
-      _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+      _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
       ${PUBLISHED_FILTER} &&
       references(^._id)
     ] | order(${PUBLISHED_DATETIME_FIELD} desc)[0...4]{

@@ -9,6 +9,7 @@
 // 48時間遅延・カテゴリ枠・出す XML の中身は従来どおり。
 
 import {
+  EXTERNAL_ALLOWED,
   EXCLUDE_NULL_TEXT_FILTER,
   QUIZ_NOT_RETRACTED_CONDITION,
 } from '$lib/queries/quizVisibility.js';
@@ -61,7 +62,7 @@ const TRILL_CATEGORY_SLUGS = TRILL_CATEGORY_SLOTS.map((c) => `"${c.slug}"`).join
 // 枠の選定に使う候補。本文・画像・関連は含めない（選ばれた記事だけ後段で取る）。
 export const RSS_TRILL_CANDIDATES_QUERY = /* groq */ `{
   "candidates": *[
-    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
     ${PUBLISHED_FILTER} &&
     ${TRILL_DELAY_FILTER}
   ] | order(${PUBLISHED_DATETIME_FIELD} desc, _updatedAt desc)[0...${TRILL_FEED_CANDIDATE_LIMIT}]{
@@ -80,7 +81,7 @@ export const RSS_TRILL_CANDIDATES_QUERY = /* groq */ `{
     _id,
     "slug": slug.current,
     "items": *[
-      _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+      _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
       ${PUBLISHED_FILTER} &&
       references(^._id)
     ] | order(${PUBLISHED_DATETIME_FIELD} desc)[0...${TRILL_RELATED_FETCH}]{
@@ -94,7 +95,7 @@ export const RSS_TRILL_CANDIDATES_QUERY = /* groq */ `{
 // 選ばれた記事の本文。$ids は最大30件。
 export const RSS_TRILL_ITEMS_QUERY = /* groq */ `
 *[
-  _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+  _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
   _id in $ids &&
   ${PUBLISHED_FILTER}
 ]{

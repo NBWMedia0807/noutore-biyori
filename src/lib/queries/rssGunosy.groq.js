@@ -9,6 +9,7 @@
 //   - relatedArticles : gnf:relatedLink（手動指定の関連記事を優先）
 
 import {
+  EXTERNAL_ALLOWED,
   EXCLUDE_NULL_TEXT_FILTER,
   QUIZ_NOT_RETRACTED_CONDITION,
 } from '$lib/queries/quizVisibility.js';
@@ -93,7 +94,7 @@ const ITEM_FIELDS = `{
       defined(mainImage) => mainImage,
       null
     )${IMAGE_FIELDS},
-    "visible": ${QUIZ_NOT_RETRACTED_CONDITION} &&
+    "visible": ${EXTERNAL_ALLOWED} && ${QUIZ_NOT_RETRACTED_CONDITION} &&
       !(_id in path("drafts.**")) &&
       defined(slug.current) &&
       ${PUBLISHED_DATETIME_FIELD} <= now() &&
@@ -141,12 +142,12 @@ const DELETED_FIELDS = `{
 // active は10日ルールで絞るため配信上限の30件より多めに取得する。
 export const RSS_GUNOSY_QUERY = /* groq */ `{
   "active": *[
-    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
     ${PUBLISHED_FILTER}
   ] | order(${PUBLISHED_DATETIME_FIELD} desc, _updatedAt desc)[0...40]${ITEM_FIELDS},
 
   "retracted": *[
-    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
     defined(slug.current) &&
     !(_id in path("drafts.**")) &&
     ${PUBLISHED_DATETIME_FIELD} <= now() &&
@@ -155,7 +156,7 @@ export const RSS_GUNOSY_QUERY = /* groq */ `{
 
   // 自分自身を除いても従来どおり最大8件を使えるよう、候補を9件取得する。
   "fallbackRelated": *[
-    _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+    _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
     ${PUBLISHED_FILTER}
   ] | order(${PUBLISHED_DATETIME_FIELD} desc)[0...9]${RELATED_FIELDS},
 
@@ -163,7 +164,7 @@ export const RSS_GUNOSY_QUERY = /* groq */ `{
   "autoRelatedByCategory": *[_type == "category"]{
     _id,
     "items": *[
-      _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+      _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
       ${PUBLISHED_FILTER} &&
       references(^._id)
     ] | order(${PUBLISHED_DATETIME_FIELD} desc)[0...6]${RELATED_FIELDS}

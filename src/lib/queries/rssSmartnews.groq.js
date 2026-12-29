@@ -1,5 +1,6 @@
 // src/lib/queries/rssSmartnews.groq.js
 import {
+  EXTERNAL_ALLOWED,
   EXCLUDE_NULL_TEXT_FILTER,
   QUIZ_NOT_RETRACTED_CONDITION,
 } from '$lib/queries/quizVisibility.js';
@@ -14,7 +15,7 @@ const IS_MATCHSTICK = `string::startsWith(slug.current, "matchstick-quiz/")`;
 
 // 公開してよい記事を通す条件。下の2本のクエリで完全に同じものを使う。
 const PUBLISHED_FILTER = /* groq */ `
-  (_type == "quiz" || _type == "post") && coalesce(quizType, "") != "daily7" &&
+  (_type == "quiz" || _type == "post") && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
   !(_id in path("drafts.**")) &&
   defined(slug.current) &&
   publishedAt < now() &&
@@ -59,7 +60,7 @@ const ARTICLE_PROJECTION = /* groq */ `{
   // 記事下の回遊枠（広告枠2 + 本文末リンク3）へ $lib/rss/smartnewsRecirculation.js が
   // 先頭から順に割り当てる。最大5件使うため、スキップが出ても枠が空かないよう8件取る。
   "relatedLinks": *[
-    _type == 'quiz' && coalesce(quizType, "") != "daily7" &&
+    _type == 'quiz' && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
     !(_id in path("drafts.**")) &&
     defined(slug.current) &&
     publishedAt < now() &&
