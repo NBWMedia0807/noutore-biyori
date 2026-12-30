@@ -48,6 +48,8 @@ const Q = /* groq */ `*[
     defined(questionImage) => questionImage,
     null
   ){ asset->{ url, metadata } },
+  quizType,
+  quizType == "youtube" => { youtubeUrl, videoDuration, videoQuestions, videoGuide, seoTitle, seoDescription },
   hint,
   hints,
   solvingFocusPoint,
@@ -66,9 +68,13 @@ const Q = /* groq */ `*[
 }`;
 
 const buildSeo = ({ doc, path }) => {
+  const isVideo = doc?.quizType === 'youtube';
   const plainBody = portableTextToPlain(doc?.body);
   const plainProblem = portableTextToPlain(doc?.problemDescription);
-  const description = (plainBody || plainProblem || '').trim() || SITE.description;
+  const description =
+    (isVideo ? doc?.seoDescription : null) ||
+    (plainBody || plainProblem || '').trim() ||
+    SITE.description;
   const image = resolveQuizOgImage(doc);
   const publishedAt = resolvePublishedDate(doc, doc?._id ?? doc?.slug ?? path);
   const modifiedAt = doc?._updatedAt ?? publishedAt;
@@ -90,7 +96,7 @@ const buildSeo = ({ doc, path }) => {
     : [];
 
   return createPageSeo({
-    title: doc?.title ?? '脳トレ問題',
+    title: (isVideo ? doc?.seoTitle : null) || doc?.title || '脳トレ問題',
     description,
     path,
     type: 'article',

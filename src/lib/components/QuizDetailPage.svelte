@@ -1,4 +1,5 @@
 <script>
+  import VideoQuiz from './VideoQuiz.svelte';
   import { createSanityImageSet } from '$lib/utils/images.js';
   import { resolvePublishedDate, formatPublishedDateLabel } from '$lib/utils/publishedDate.js';
   import RelatedQuizSection from '$lib/components/RelatedQuizSection.svelte';
@@ -215,6 +216,9 @@
     {/if}
   </header>
 
+  {#if doc.quizType === 'youtube'}
+    <VideoQuiz {doc} />
+  {:else}
   {#if problemImageSet?.src}
     <div class="problem-image">
       <picture>
@@ -317,6 +321,8 @@
       </a>
     </nav>
   </section>
+
+  {/if}
 
   <!-- 正解ボタンの下。問題を読む・正解へ進む操作とは離し、下の広告とも余白で分ける -->
   <div class="favorite-slot">

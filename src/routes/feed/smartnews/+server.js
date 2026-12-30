@@ -6,6 +6,7 @@ import {
 } from '$lib/queries/rssSmartnews.groq';
 import { portableTextToHtml } from '$lib/utils/portableText';
 import {
+	EXTERNAL_ALLOWED,
 	EXCLUDE_NULL_TEXT_FILTER,
 	QUIZ_FEED_SAFE_FILTER,
 	QUIZ_PUBLISHED_FILTER
@@ -60,6 +61,7 @@ const matchstickQuizzesQuery = /* groq */ `*[
 const latestDaily7Query = /* groq */ `*[
   _type == "quiz"
   && quizType == "daily7"
+  && ${EXTERNAL_ALLOWED}
   && string::startsWith(slug.current, "daily7-quiz/")
   && !(_id in path("drafts.**"))
   && defined(publishedAt) && publishedAt <= now()

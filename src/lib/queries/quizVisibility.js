@@ -68,7 +68,11 @@ export const QUIZ_PUBLISHED_FILTER =
  */
 export const EXCLUDE_DAILY7_FILTER = /* groq */ `coalesce(quizType, "") != "daily7"`;
 
+// 本文・関連リンク・取り下げ通知の全てに適用。動画はフラグ欠落時も配信しない。
+export const EXTERNAL_ALLOWED = `coalesce(siteOnly, false) != true && coalesce(quizType, "") != "youtube"`;
+
 export const QUIZ_FEED_SAFE_FILTER = `${QUIZ_PUBLISHED_FILTER}
+  && ${EXTERNAL_ALLOWED}
   && ${EXCLUDE_NULL_TEXT_FILTER}
   && ${EXCLUDE_DAILY7_FILTER}`;
 

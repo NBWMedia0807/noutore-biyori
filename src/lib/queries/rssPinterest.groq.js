@@ -3,6 +3,7 @@
 // 縦長の問題画像（pinterestImage）を持つ記事だけを流す。
 
 import {
+  EXTERNAL_ALLOWED,
   EXCLUDE_NULL_TEXT_FILTER,
   QUIZ_NOT_RETRACTED_CONDITION,
 } from '$lib/queries/quizVisibility.js';
@@ -14,7 +15,7 @@ const IS_MATCHSTICK = `string::startsWith(slug.current, "matchstick-quiz/")`;
 
 export const RSS_PINTEREST_QUERY = /* groq */ `
 *[
-  _type == "quiz" && coalesce(quizType, "") != "daily7" &&
+  _type == "quiz" && coalesce(quizType, "") != "daily7" && ${EXTERNAL_ALLOWED} &&
   defined(slug.current) &&
   !(_id in path("drafts.**")) &&
   ${PUBLISHED_DATETIME_FIELD} <= now() &&
