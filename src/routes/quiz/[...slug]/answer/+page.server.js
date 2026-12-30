@@ -27,6 +27,7 @@ const Q = /* groq */ `*[_type == "quiz" && slug.current == $slug${QUIZ_PUBLISHED
   mainImage{ asset->{ url, metadata } },
   answerExplanation,
   closingMessage,
+  answerUniquenessVerified,
   publishedAt,
   _createdAt,
   _updatedAt

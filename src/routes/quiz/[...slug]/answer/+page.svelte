@@ -136,7 +136,9 @@
     </section>
   {/if}
 
-  <p class="answer-note">※複数の正解を持つ場合もございます。あくまでも一例のご紹介に留まることを、ご了承ください。</p>
+  {#if quiz?.answerUniquenessVerified !== true}
+    <p class="answer-note">※複数の正解を持つ場合もございます。あくまでも一例のご紹介に留まることを、ご了承ください。</p>
+  {/if}
 
   {#if nextChallenge}
     <section class="next-challenge">

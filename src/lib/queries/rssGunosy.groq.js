@@ -61,6 +61,7 @@ const ITEM_FIELDS = `{
   problemDescription,
   hints,
   answerExplanation,
+  answerUniquenessVerified,
   closingMessage,
 
   "mainImage": select(
@@ -116,6 +117,7 @@ const DELETED_FIELDS = `{
   problemDescription,
   hints,
   answerExplanation,
+  answerUniquenessVerified,
   closingMessage,
 
   "mainImage": select(

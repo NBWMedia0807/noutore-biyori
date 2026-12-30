@@ -326,9 +326,11 @@ const buildContentHtml = (doc, title, buildImageUrl) => {
     if (closingHtml) parts.push(closingHtml);
   }
 
-  parts.push(
-    '<p>※複数の正解を持つ場合もございます。あくまでも一例のご紹介に留まることを、ご了承ください。</p>'
-  );
+  if (doc?.answerUniquenessVerified !== true) {
+    parts.push(
+      '<p>※複数の正解を持つ場合もございます。あくまでも一例のご紹介に留まることを、ご了承ください。</p>'
+    );
+  }
 
   return parts.join('');
 };
