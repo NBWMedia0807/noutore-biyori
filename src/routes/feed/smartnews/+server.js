@@ -55,7 +55,7 @@ const matchstickQuizzesQuery = /* groq */ `*[
   ${QUIZ_FEED_SAFE_FILTER}
 ] | order(publishedAt desc)[0...12]${RECIRCULATION_PROJECTION}`;
 
-// 公開ずみの最新の「今日の厳選7問」。記事下の広告枠の1つ目に出す（2026-12-25 NOBU 相談）。
+// 公開ずみの最新の「今日の厳選7問」。広告の先頭と本文末の最後に出す。
 // 記事そのものは SmartNews に配信しない（各 item の除外はそのまま）。公開時刻前の記事・見本は出さない。
 const latestDaily7Query = /* groq */ `*[
   _type == "quiz"
@@ -205,7 +205,7 @@ export async function GET({ request }) {
 
 		const buildItem = async (article, globalLatestQuizzes, matchstickQuizzes) => {
 			// 記事下の回遊枠（合計8枠）への割り当て。
-			// 表示中の記事と枠をまたいだ重複は $lib/rss/smartnewsRecirculation.js 側で排除される。
+			// 広告と本文末の厳選7問だけ重複を許す。
 			const { adSlots, bodyLinks, relatedSlots } = allocateRecirculationSlots({
 				article,
 				categoryPool: article.relatedLinks,
@@ -280,7 +280,9 @@ export async function GET({ request }) {
 				for (const post of bodyLinks) {
 					const postUrl = recirculationUrl(
 						post,
-						SMARTNEWS_RECIRCULATION_CONTENT.bodyLink,
+						isDaily7Slug(post.slug)
+							? SMARTNEWS_RECIRCULATION_CONTENT.bodyLinkDaily7
+							: SMARTNEWS_RECIRCULATION_CONTENT.bodyLink,
 						article.category?.slug
 					);
 					const title = escapeXml(post.title);

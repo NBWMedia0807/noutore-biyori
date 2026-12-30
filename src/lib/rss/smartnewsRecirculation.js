@@ -10,7 +10,7 @@
 // ── 何のための枠か ──────────────────────────────────────
 // SmartView（アプリ内で記事が完結する表示形式）では自社サイトの HTML は読み込まれず、
 // 本文は問題から解答まで全文が配信される。読者を noutorebiyori.com へ連れてくる導線は
-// この回遊枠だけなので、8枠すべてを別々の記事で埋めきることを最優先にしている。
+// この回遊枠だけなので、厳選7問だけ広告の先頭と本文末の最後に重ねて掲載する。
 //
 // ── 枠の内訳（合計8枠） ─────────────────────────────────
 //   snf:sponsoredLink  2枠  サムネイル付き。広告枠として最も目立つ
@@ -97,7 +97,7 @@ const isUsable = (quiz) =>
 /**
  * 記事下の回遊枠へ記事を割り当てる。
  *
- * 表示中の記事と、既に他の枠で使った記事は必ず除外する（`used` セット）。
+ * 通常枠は自記事と使用済み記事を除外し、最後に本文末の3本目だけを差し替える。
  * 枠が埋まらない場合はフォールバックのプールから順に補充するので、
  * カテゴリの記事数が少なくても空き枠が出ない。
  *
@@ -116,6 +116,7 @@ const isUsable = (quiz) =>
  *   categoryPool?: Array<object>,
  *   matchstickPool?: Array<object>,
  *   globalPool?: Array<object>,
+ *   daily7?: { slug: string, title: string } | null,
  * }} input
  * @returns {{ adSlots: Array<object>, bodyLinks: Array<object>, relatedSlots: Array<object> }}
  */
@@ -160,17 +161,26 @@ export const allocateRecirculationSlots = ({
     isUsable(daily7) && isDaily7Slug(daily7.slug) && !used.has(daily7.slug) ? [daily7] : [];
   featured.forEach((quiz) => used.add(quiz.slug));
 
+  // 通常枠を先に3件確保して、マッチ棒の関連記事枠や本文1・2本目をずらさない。
+  const fillBodyLinks = (pool) => {
+    const links = fillSlots(BODY_LINK_COUNT, pool, globalPool);
+    if (featured.length && !isDaily7Slug(article?.slug)) {
+      return [...links.slice(0, BODY_LINK_COUNT - 1), featured[0]];
+    }
+    return links;
+  };
+
   if (isMatchstickSlug(article?.slug)) {
     // マッチ棒記事: 同じプールから通しで取るので 1-2 / 3-5 / 6-8 になる
     const adSlots = [...featured, ...fillSlots(AD_SLOT_COUNT - featured.length, matchstickPool, globalPool)];
-    const bodyLinks = fillSlots(BODY_LINK_COUNT, matchstickPool, globalPool);
+    const bodyLinks = fillBodyLinks(matchstickPool);
     const relatedSlots = fillSlots(RELATED_SLOT_COUNT, matchstickPool, globalPool);
     return { adSlots, bodyLinks, relatedSlots };
   }
 
   const relatedSlots = fillSlots(RELATED_SLOT_COUNT, matchstickPool, categoryPool, globalPool);
   const adSlots = [...featured, ...fillSlots(AD_SLOT_COUNT - featured.length, categoryPool, globalPool)];
-  const bodyLinks = fillSlots(BODY_LINK_COUNT, categoryPool, globalPool);
+  const bodyLinks = fillBodyLinks(categoryPool);
   return { adSlots, bodyLinks, relatedSlots };
 };
 

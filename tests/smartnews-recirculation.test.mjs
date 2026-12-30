@@ -293,8 +293,8 @@ test('厳選7問があるとき、広告枠の1つ目に入り2つ目はいつ�
   assert.equal(adSlots.length, AD_SLOT_COUNT);
   assert.equal(adSlots[0].slug, daily7Quiz.slug);
   assert.equal(adSlots[1].slug, 'kanji-1');
-  // 本文末と関連記事枠は今までどおり（厳選7問は入らない）
-  assert.deepEqual(bodyLinks.map((q) => q.slug), ['kanji-2', 'kanji-3', 'kanji-4']);
+  // 本文末の3本目だけ差し替え
+  assert.deepEqual(bodyLinks.map((q) => q.slug), ['kanji-2', 'kanji-3', daily7Quiz.slug]);
   assert.ok(relatedSlots.every((q) => !isDaily7Slug(q.slug)));
 });
 
@@ -307,7 +307,7 @@ test('マッチ棒記事でも厳選7問が1つ目、2つ目は新しいマッ�
     daily7: daily7Quiz,
   });
   assert.deepEqual(adSlots.map((q) => q.slug), [daily7Quiz.slug, ms[1].slug]);
-  assert.equal(bodyLinks[0].slug, ms[2].slug);
+  assert.deepEqual(bodyLinks, [ms[2], ms[3], daily7Quiz]);
 });
 
 test('厳選7問が無い・使えないときは今までどおり2枠ともいつもの記事', () => {
@@ -334,4 +334,26 @@ test('16:9 の真ん中を 4:3 で切り抜く範囲', () => {
   assert.equal(centerRect4x3({ width: 1280, height: 720 }), '160,0,960,720');
   assert.equal(centerRect4x3({ width: 640, height: 480 }), '0,0,640,480');
   assert.equal(centerRect4x3({}), null);
+});
+
+test('まとめ記事自身の本文は通常3本のまま、自分を全枠から除外する', () => {
+  const input = {
+    article: daily7Quiz,
+    categoryPool: [daily7Quiz, ...categoryQuizzes(8)],
+    matchstickPool: categoryQuizzes(8, MATCHSTICK_SLUG_PREFIX),
+  };
+  const result = allocateRecirculationSlots({ ...input, daily7: daily7Quiz });
+  assert.deepEqual(result, allocateRecirculationSlots(input));
+  assert.equal(result.bodyLinks.length, 3);
+  assert.ok(Object.values(result).flat().every((q) => q.slug !== daily7Quiz.slug));
+});
+
+for (const count of [0, 1, 2]) test(`通常の本文候補が${count}件でも厳選7問は最後`, () => {
+  const pool = categoryQuizzes(count + 1);
+  const result = allocateRecirculationSlots({
+    categoryPool: pool,
+    matchstickPool: categoryQuizzes(3, MATCHSTICK_SLUG_PREFIX),
+    daily7: daily7Quiz,
+  });
+  assert.deepEqual(result.bodyLinks, [...pool.slice(1), daily7Quiz]);
 });
