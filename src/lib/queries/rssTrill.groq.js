@@ -109,6 +109,7 @@ export const RSS_TRILL_ITEMS_QUERY = /* groq */ `
   problemDescription,
   hints,
   answerExplanation,
+  answerUniquenessVerified,
   closingMessage,
 
   "mainImage": select(
