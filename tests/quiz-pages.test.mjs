@@ -178,7 +178,9 @@ test('quiz detail and answer pages retain navigation and ad slots without follow
       const html = await response.text();
       assert.doesNotMatch(html, /フォローする|SNSも毎日更新中/, path);
       const reservedAd = html.indexOf('data-ad-slot="4170928887"');
-      assert.match(html, /<p class="ad-label[^"]*">広告<\/p>/, path);
+      // 広告枠の上の「広告」表記は出さない（2027-01-02 NOBU依頼）
+      assert.doesNotMatch(html, /class="ad-label/, path);
+      assert.doesNotMatch(html, /<p[^>]*>広告<\/p>/, path);
       if (slug === 'sample-quiz-a') {
         const image = html.search(/<img[^>]+alt="(?:サンプルクイズAの問題イメージ|正解画像)"/);
         assert.ok(image >= 0 && image < reservedAd, `${path} should show the image before the ad`);

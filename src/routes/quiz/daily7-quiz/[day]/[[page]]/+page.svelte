@@ -77,7 +77,7 @@
   {/if}
 
   <div class="image-ad">
-    <AdSense slot="4170928887" minHeight={250} showLabel />
+    <AdSense slot="4170928887" minHeight={250} />
   </div>
 
   {#each data.questions as q, i (q.no)}
@@ -105,7 +105,7 @@
     </section>
     {#if !(data.page === 2 && i === data.questions.length - 1)}
       <div class="ad-buffer">
-        <AdSense slot="5428887502" showLabel />
+        <AdSense slot="5428887502" />
       </div>
     {/if}
   {/each}
@@ -124,7 +124,7 @@
 
   <div class="cta-ad-spacer" aria-hidden="true"></div>
   <div class="ad-buffer">
-    <AdSense slot="3921249196" showLabel />
+    <AdSense slot="3921249196" />
   </div>
   <div class="ad-buffer">
     <AdSense slot="1724332823" />

@@ -119,7 +119,7 @@
 
   <div class="image-ad">
     <!-- 必須配信枠は高さを予約し、広告読み込み時のレイアウトシフトを防ぐ -->
-    <AdSense slot="4170928887" minHeight={250} showLabel />
+    <AdSense slot="4170928887" minHeight={250} />
   </div>
 
   <!-- 正解画像と広告枠の下、解説の上。広告とは favorite-slot の余白で離す -->
@@ -167,7 +167,7 @@
   <div class="cta-ad-spacer" aria-hidden="true"></div>
 
   <div class="ad-buffer">
-    <AdSense slot="3921249196" showLabel />
+    <AdSense slot="3921249196" />
   </div>
 
   <!-- 正解ページ: 次問リンク・ボタンから離した広告 -->
