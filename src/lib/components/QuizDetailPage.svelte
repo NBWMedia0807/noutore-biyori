@@ -250,7 +250,7 @@
   <!-- 並び: 問題画像 → 広告（画像のすぐ下の枠はそのまま）→ 問題文 → 広告 → ヒント → 正解ページへのボタン（NOBU 12/5） -->
   <div class="image-ad">
     <!-- 必須配信枠は高さを予約し、広告読み込み時のレイアウトシフトを防ぐ -->
-    <AdSense slot="4170928887" minHeight={250} showLabel />
+    <AdSense slot="4170928887" minHeight={250} />
   </div>
 
   {#if bodyHtml}
@@ -272,7 +272,7 @@
     <!-- 問題文とヒントの間の広告（NOBU 12/5）。正解ページで使っている既存の枠 5428887502 をここにも置く。
          ヒントがない問題では正解ボタンのすぐ上に来て誤タップを招くので出さない -->
     <div class="ad-buffer body-hint-ad">
-      <AdSense slot="5428887502" showLabel />
+      <AdSense slot="5428887502" />
     </div>
   {/if}
 
@@ -327,7 +327,7 @@
   <div class="cta-ad-spacer" aria-hidden="true"></div>
 
   <div class="ad-buffer">
-    <AdSense slot="3921249196" showLabel />
+    <AdSense slot="3921249196" />
   </div>
 
   <!-- 記事下: 関連記事上の広告（前後に余白を確保してボタンと密着させない） -->
